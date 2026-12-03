@@ -56,6 +56,10 @@ jobs:
           pip install -r requirements.txt
         shell: cmd
 
+      - name: Run core tests
+        run: .\scripts\test-core.ps1
+        shell: pwsh
+
       - name: Build with Nuitka
         run: |
           python -m nuitka --onefile --remove-output --assume-yes-for-downloads ^

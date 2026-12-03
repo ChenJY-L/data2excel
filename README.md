@@ -67,6 +67,20 @@
 - 1550-1050: 是否导出波长差分数据
 - gradient: 是否导出同一高度内，光谱线性拟合的斜率
 
+### 自动测试
+
+激活 Python 3.11 环境并安装 `numpy` 后运行：
+
+```powershell
+.\scripts\test-core.ps1
+```
+
+也可用 `-Python 'C:\path\to\python.exe'` 指定解释器。脚本检查 DAT 读取、备注解析、图表配置和关键源码逻辑，不需要 Office。
+
+DAT 样本在测试时自动生成并清理：5 环，每环 2 个周期、12 行、6 列（5 列测量值和 1 列时间）。
+
+主构建工作流在 Nuitka 打包前调用同一脚本；测试失败即停止构建。提交时需一并包含 `scripts/test-core.ps1` 和 `tests/` 下的测试代码。
+
 ### 📦 编译为 EXE
 
 目前代码使用`Nuitka`进行打包
