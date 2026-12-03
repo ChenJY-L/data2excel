@@ -34,10 +34,15 @@ import gui as QTUI  # GUI界面模块
 import ico01
 import ctypes
 from chart_config import (
+    ANNOTATION_ALIGNMENTS,
+    DEFAULT_STYLE,
     build_chart_plan,
-    get_annotation_bounds,
+    get_annotations,
     get_bounds,
+    get_secondary_axis_presets,
     load_chart_config,
+    resolve_axis_scale,
+    resolve_legend_position,
     resolve_secondary_axis_value,
 )
 
@@ -119,7 +124,7 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
         self.OGTTCheckBox.setChecked(True)
         self.waveDiffCheckBox.setChecked(True)
         self.expInfoCheckBox.setChecked(True)
-        self.tempCorrelationCheckBox.setChecked(True)
+        self.tempCorrelationCheckBox.setChecked(False)
         self.classicCheckBox.setChecked(False)
         self.autoSetBaseCheckBox.setChecked(True)
         self.chart_config_path = None
@@ -1692,7 +1697,8 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
 
         # 设置时间格式
         for i in range(0, len(sheetnames)):
-            wb.sheets[sheetnames[i]].api.Columns("A:A").NumberFormatLocal = "[$-x-systime]h:mm:ss AM/PM"
+            if self.CheckSheet(wb, sheetnames[i]):
+                wb.sheets[sheetnames[i]].api.Columns("A:A").NumberFormatLocal = "[$-x-systime]h:mm:ss AM/PM"
 
         # 重置图表列表
         self.charts = []
@@ -1704,9 +1710,7 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
             chart_config,
             classic=self.classicCheckBox.isChecked(),
             temp_enabled=self.TempCheckBox.isChecked(),
-            ogtt=self.OGTTCheckBox.isChecked(),
-            temp_correlation=self.tempCorrelationCheckBox.isChecked(),
-            rng_lcol=rng_lcol,
+            info_default=self.expInfoCheckBox.isChecked(),
         )
         charttitles = [chart["title"] for chart in chart_plan]
         ringsindex = [chart["source"] for chart in chart_plan]
@@ -1724,7 +1728,7 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
         elif sheetnames[4].endswith('-raw') and not sgl_sheet_name.endswith('-raw'):
             sgl_sheet_name = sgl_sheet_name + '-raw'
         sglSheet = wb.sheets[sgl_sheet_name]
-        tempSheet = wb.sheets[sheetnames[7]]
+        tempSheet = wb.sheets[sheetnames[7]] if self.CheckSheet(wb, sheetnames[7]) else None
 
         self.set_office_theme_colors(wb)
         # 创建图表的详细实现
@@ -2131,12 +2135,20 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
             chart_plan: 已解析的图表配置列表
             chart_config: 原始图表JSON配置
         """
-        temp_headers = self._get_sheet_headers(tempSheet)
+        temp_headers = self._get_sheet_headers(tempSheet) if tempSheet is not None else []
+        secondary_presets = get_secondary_axis_presets(chart_config)
 
         for p, each in enumerate(ringsindex):
             if each == '0':
                 self.charts.append(None)
                 continue
+
+            chart_cfg = chart_plan[p]
+            x_axis_cfg = chart_cfg["x_axis"]
+            y_axis_cfg = chart_cfg["y_axis"]
+            secondary_axis_cfg = chart_cfg["secondary_axis"]
+            legend_cfg = chart_cfg["legend"]
+            style_cfg = chart_cfg["style"]
 
             # 确定数据源范围
             PltRangeS = 'A:A'  # 时间列
@@ -2273,17 +2285,22 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
                     continue  # 仅处理数据但是不画图了
 
             elif len(each) <= 2:  # 温度数据
+                if tempSheet is None:
+                    self.charts.append(None)
+                    continue
                 datasheet = tempSheet
                 addr = xw.utils.col_name(int(each))
                 addrstr = addr + ':' + addr
                 PltRangeS = PltRangeS + ', ' + addrstr
-                ytitle = wb.sheets[sheetnames[7]].range(1, int(each)).value
+                ytitle = tempSheet.range(1, int(each)).value
+
+            default_ytitle = ytitle
+            ytitle = y_axis_cfg.get("title") or default_ytitle
 
             # 获取数据范围
             pltrange = datasheet.range(PltRangeS)
 
             # 设置副坐标轴数据范围
-            secondary_axis_cfg = chart_plan[p].get("secondary_axis")
             secondary_axis_value = tempindex[p]
             if isinstance(secondary_axis_cfg, dict):
                 secondary_axis_value = resolve_secondary_axis_value(
@@ -2292,6 +2309,7 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
                     rng_lcol,
                 )
             secrange = None
+            is_glucose_axis = False
             try:
                 temp_col = int(secondary_axis_value)
             except TypeError:
@@ -2320,28 +2338,20 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
                 secrange = datasheet.range(secaddrstr)
 
             if temp_col > 0:
-                is_glucose_axis = (
-                    isinstance(secondary_axis_cfg, dict)
-                    and secondary_axis_cfg.get("source") == "glucose"
-                ) or (
-                    isinstance(secondary_axis_cfg, dict)
-                    and secondary_axis_cfg.get("_legacy_temp")
-                    and temp_col > rng_lcol
+                is_glucose_axis = isinstance(secondary_axis_cfg, dict) and (
+                    secondary_axis_cfg.get("source") == "glucose"
+                    or (secondary_axis_cfg.get("_legacy_temp") and temp_col > rng_lcol)
                 )
-                if is_glucose_axis:  # 血糖数据
+                if tempSheet is None or (is_glucose_axis and self.LDCheckBox.isChecked()):
+                    temp_col = 0
+                    secrange = None
+                else:
                     secaddr = xw.utils.col_name(temp_col)
-                    secaddrstr = secaddr + ':' + secaddr
-                    SecRangeS = secaddrstr
-                    secrange = tempSheet.range(SecRangeS)
-                else:  # 温度数据
-                    secaddr = xw.utils.col_name(temp_col)
-                    secaddrstr = secaddr + ':' + secaddr
-                    SecRangeS = secaddrstr
-                    secrange = tempSheet.range(SecRangeS)
+                    secrange = tempSheet.range(f"{secaddr}:{secaddr}")
 
             self.GuiRefresh(self.Status, 'Plotting ' + str(p + 1) + '/' + str(pltN))
 
-            figure_lft, figure_top, figure_width, figure_height = get_bounds(chart_plan[p])
+            figure_lft, figure_top, figure_width, figure_height = get_bounds(chart_cfg)
 
             # 创建图表
             chart = wb.sheets[sheetnames[4]].charts.add(
@@ -2357,93 +2367,127 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
             chart.set_source_data(pltrange)
             chart.api[0].Placement = xw.constants.Placement.xlFreeFloating
             chartApi = chart.api[1]
-            chartApi.Legend.Position = -4107  # xlLegendPositionBottom
+            if legend_cfg.get("show", True):
+                chartApi.HasLegend = True
+                chartApi.Legend.Position = resolve_legend_position(legend_cfg.get("position", "bottom"))
+            else:
+                chartApi.HasLegend = False
 
             # 设置X轴范围
-            ratio = 0.05
-            chartApi.Axes(1).MinimumScale = timearr.min() - ratio * (timearr.max() - timearr.min())
-            chartApi.Axes(1).MaximumScale = timearr.max() + ratio * (timearr.max() - timearr.min())
+            x_scale = resolve_axis_scale(x_axis_cfg.get("scale"))
+            ratio = x_axis_cfg.get("padding_ratio", 0.05)
+            time_min = float(timearr.min())
+            time_max = float(timearr.max())
+            chartApi.Axes(1).MinimumScale = (
+                x_scale["min"] if x_scale["min"] is not None else time_min - ratio * (time_max - time_min)
+            )
+            chartApi.Axes(1).MaximumScale = (
+                x_scale["max"] if x_scale["max"] is not None else time_max + ratio * (time_max - time_min)
+            )
 
             # 添加副坐标轴数据
+            line_weight = float(style_cfg.get("line_weight", self.LINE_WEIGHT))
             if secrange is not None:
-                if temp_col > rng_lcol:  # 血糖数据特殊处理
+                sec_color_int = self._safe_hex_to_int(secondary_axis_cfg.get("color"))
+                sec_series_name = ""
+                sec_series_values = None
+                styled_series = []
+
+                if isinstance(secondary_axis_value, list):
+                    last_row = datasheet.used_range.last_cell.row
+                    x_range = datasheet.range(f'A3:A{last_row}')
+                    for addr, wave_target in zip(addr_list, secondary_axis_value):
+                        new_series = chartApi.SeriesCollection().NewSeries()
+                        new_series.Name = wave_target
+                        column_letter = addr.split(':')[0]
+                        y_range = datasheet.range(f'{column_letter}3:{column_letter}{last_row}')
+                        new_series.XValues = x_range.api
+                        new_series.Values = y_range.api
+                        new_series.AxisGroup = 2
+                        new_series.Format.Line.Weight = line_weight
+                        styled_series.append(new_series)
+                        secondary_axis_series_count += 1
+                    sec_series_name = ",".join(secondary_axis_value)
+                else:
                     chartApi.SeriesCollection().Add(Source=secrange.api, SeriesLabels=True)
                     series_count = chartApi.SeriesCollection().Count
-                    chartApi.FullSeriesCollection(series_count).Name = "=" + sheetnames[7] + "!" + xw.utils.col_name(rng_lcol + 2) + "1"
-                    chartApi.FullSeriesCollection(series_count).XValues = "=" + sheetnames[7] + "!" + xw.utils.col_name(rng_lcol + 1) + "2:" + xw.utils.col_name(rng_lcol + 1) + str(len(timearr))
-                    chartApi.FullSeriesCollection(series_count).Values = "=" + sheetnames[7] + "!" + xw.utils.col_name(rng_lcol + 2) + "2:" + xw.utils.col_name(rng_lcol + 2) + str(len(timearr))
+                    full_series = chartApi.FullSeriesCollection(series_count)
+                    if is_glucose_axis:  # 血糖数据特殊处理
+                        col_x = xw.utils.col_name(rng_lcol + 1)
+                        col_y = xw.utils.col_name(rng_lcol + 2)
+                        full_series.Name = f"={sheetnames[7]}!{col_y}1"
+                        full_series.XValues = f"={sheetnames[7]}!{col_x}2:{col_x}{len(timearr)}"
+                        full_series.Values = f"={sheetnames[7]}!{col_y}2:{col_y}{len(timearr)}"
                     chartApi.SeriesCollection(series_count).AxisGroup = 2
-                    chartApi.Axes(2, 2).ReversePlotOrder = True
                     chartApi.ChartColor = 10
-                    chartApi.FullSeriesCollection(series_count).Format.Line.ForeColor.RGB = 255
-                    chartApi.FullSeriesCollection(series_count).MarkerBackgroundColor = 255
-                    chartApi.FullSeriesCollection(series_count).MarkerForegroundColor = 255
-                    chartApi.SeriesCollection(series_count).Format.Line.Weight = self.LINE_WEIGHT
+                    chartApi.SeriesCollection(series_count).Format.Line.Weight = line_weight
+                    styled_series.append(full_series)
                     secondary_axis_series_count += 1
-                else:  # 普通温度数据
-                    if isinstance(secondary_axis_value, list):
-                        last_row = datasheet.used_range.last_cell.row
-                        x_range = datasheet.range(f'A3:A{last_row}')
+                    try:
+                        sec_series_name = chartApi.SeriesCollection(series_count).Name
+                        sec_series_values = chartApi.SeriesCollection(series_count).Values
+                    except Exception:
+                        pass
 
-                        for addr, wave_target in zip(addr_list, secondary_axis_value):
-                            new_series = chartApi.SeriesCollection().NewSeries()
-                            new_series.Name = wave_target
-                            column_letter = addr.split(':')[0]
-                            y_range = datasheet.range(f'{column_letter}3:{column_letter}{last_row}')
+                if sec_color_int is not None:
+                    for series_obj in styled_series:
+                        series_obj.Format.Line.ForeColor.RGB = sec_color_int
+                        series_obj.MarkerBackgroundColor = sec_color_int
+                        series_obj.MarkerForegroundColor = sec_color_int
 
-                            # 5. 将精确范围的 .api 属性赋值给系列
-                            new_series.XValues = x_range.api
-                            new_series.Values = y_range.api
-
-                            # 6. 将新系列分配给副坐标轴并设置格式
-                            new_series.AxisGroup = 2
-                            new_series.Format.Line.Weight = self.LINE_WEIGHT
-                            secondary_axis_series_count += 1
-
-                    else:
-                        chartApi.SeriesCollection().Add(Source=secrange.api, SeriesLabels=True)
-                        chartApi.ChartColor = 10
-                        series_count = chartApi.SeriesCollection().Count
-                        series_name = chartApi.SeriesCollection(series_count).Name
-                        chartApi.SeriesCollection(series_count).AxisGroup = 2
-                        chartApi.SeriesCollection(series_count).Format.Line.Weight = self.LINE_WEIGHT
-                        secondary_axis_series_count += 1
-
-                        # 根据系列名称设置副坐标轴范围
-                        secondary_axis = chartApi.Axes(2, 2)
-                        try:
-                            max_val = max(chartApi.SeriesCollection(series_count).Values)
-
-                            if "TC1实际温度" in series_name:
-                                secondary_axis.MinimumScale = 28
-                                secondary_axis.MaximumScale = math.ceil(max(max_val + 1, 30))
-                            elif "功率" in series_name:
-                                secondary_axis.MinimumScale = 0
-                                secondary_axis.MaximumScale = 1
-                            elif "Default" in series_name:
-                                secondary_axis.MinimumScale = 20
-                                secondary_axis.MaximumScale = math.ceil(max(max_val + 1, 25))
-                        except:
-                            pass  # 如果获取失败，保持自动缩放
+                sec_scale = resolve_axis_scale(
+                    secondary_axis_cfg.get("scale"),
+                    series_name=sec_series_name,
+                    values=sec_series_values,
+                    presets=secondary_presets,
+                )
+                self._apply_axis_scale(
+                    chartApi.Axes(2, 2),
+                    sec_scale,
+                    major_unit=secondary_axis_cfg.get("major_unit"),
+                    minor_unit=secondary_axis_cfg.get("minor_unit"),
+                    reverse=bool(secondary_axis_cfg.get("reverse", is_glucose_axis)),
+                    number_format=secondary_axis_cfg.get("number_format", ""),
+                )
 
             # 设置系列标记样式
+            marker_style = int(style_cfg.get("marker_style", 8))
+            marker_size = int(style_cfg.get("marker_size", 5))
             for i in range(1, chartApi.SeriesCollection().Count + 1):
                 series = chartApi.SeriesCollection(i)
-                series.MarkerStyle = 8  # 圆形标记
-                series.MarkerSize = 5
+                series.MarkerStyle = marker_style
+                if marker_style != -4142:  # xlMarkerStyleNone 时不能设置 MarkerSize
+                    series.MarkerSize = marker_size
 
-            self._configure_chart_appearance(chartApi, charttitles[p], ytitle, temp_col,wb, sheetnames, rng_lcol)
+            self._configure_chart_appearance(
+                chartApi,
+                charttitles[p],
+                ytitle,
+                temp_col,
+                wb,
+                sheetnames,
+                rng_lcol,
+                chart_cfg=chart_cfg,
+                default_ytitle=default_ytitle,
+            )
 
-            # 添加实验信息标注
-            if expInfo and (self.expInfoCheckBox.isChecked() or infoindex[p]):
-                # with_subaxis = False if temp_col <= 0 else True
-                self._add_experiment_annotations(chartApi, expInfo, timearr, ringsindex[p], secondary_axis_series_count)
+            # 添加实验信息标注（JSON info 为最高优先级）
+            if expInfo and infoindex[p]:
+                self._add_experiment_annotations(
+                    chartApi,
+                    expInfo,
+                    timearr,
+                    ringsindex[p],
+                    secondary_axis_series_count,
+                    show_exp_labels=chart_cfg.get("show_exp_labels"),
+                    style_cfg=style_cfg,
+                )
 
-            for ignore_index in chart_plan[p].get("ignore_series", []):
+            for ignore_index in chart_cfg.get("ignore_series", []):
                 chartApi.FullSeriesCollection(ignore_index).IsFiltered = True
 
-            for overlay_cfg in chart_plan[p].get("extra_series", []):
-                if overlay_cfg.get("enabled", True) and Ch == 5:    # 暂时仅设置Ch==5时，启动overlay
+            for overlay_cfg in chart_cfg.get("extra_series", []):
+                if overlay_cfg.get("enabled", True):
                     self._add_target_series_to_main_axis(
                         wavelength=overlay_cfg.get("wavelength"),
                         target_id=overlay_cfg.get("target_id"),
@@ -2587,6 +2631,34 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
         new_series.MarkerForegroundColor = target_color
         return True
 
+    def _safe_hex_to_int(self, color, fallback=None):
+        if color is None:
+            return fallback
+        if isinstance(color, int):
+            return color
+        text = str(color).strip()
+        if not text:
+            return fallback
+        try:
+            return self.hexColor2Int(text)
+        except Exception:
+            return fallback
+
+    def _apply_axis_scale(self, axis_obj, scale_result, major_unit=None, minor_unit=None, reverse=False, number_format=""):
+        if isinstance(scale_result, dict):
+            if scale_result.get("min") is not None:
+                axis_obj.MinimumScale = float(scale_result["min"])
+            if scale_result.get("max") is not None:
+                axis_obj.MaximumScale = float(scale_result["max"])
+        if major_unit is not None:
+            axis_obj.MajorUnit = float(major_unit)
+        if minor_unit is not None:
+            axis_obj.MinorUnit = float(minor_unit)
+        if reverse:
+            axis_obj.ReversePlotOrder = True
+        if number_format:
+            axis_obj.TickLabels.NumberFormatLocal = number_format
+
     def _configure_chart_appearance(self,
                                     chartApi,
                                     chart_title,
@@ -2595,7 +2667,9 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
                                     wb,
                                     sheetnames,
                                     rng_lcol,
-                                    title_font_size=18,
+                                    title_font_size=None,
+                                    chart_cfg=None,
+                                    default_ytitle=None,
                                     ):
         """
         配置图表外观样式
@@ -2608,79 +2682,122 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
             wb: Excel工作簿对象
             sheetnames: 工作表名称列表
             rng_lcol: 血糖数据列索引
+            title_font_size: 可选标题字号覆盖
+            chart_cfg: 规范化后的单图配置
+            default_ytitle: 未覆盖前的默认主Y轴标题（用于决定默认次刻度）
         """
+        chart_cfg = chart_cfg or {}
+        style_cfg = chart_cfg.get("style") or DEFAULT_STYLE
+        x_axis_cfg = chart_cfg.get("x_axis") or {}
+        y_axis_cfg = chart_cfg.get("y_axis") or {}
+        secondary_axis_cfg = chart_cfg.get("secondary_axis") or {}
+        legend_cfg = chart_cfg.get("legend") or DEFAULT_STYLE["legend"]
+
+        font_name = str(style_cfg.get("font_name") or "Calibri")
+        resolved_title_font_size = float(
+            title_font_size if title_font_size is not None else style_cfg.get("title_font_size", self.TITLE_FONT_SIZE)
+        )
+        axis_font_size = float(style_cfg.get("axis_font_size", self.AXIS_FONT_SIZE))
+        axis_title_font_size = float(style_cfg.get("axis_title_font_size", self.AXIS_TITLE_FONT_SIZE))
+        legend_font_size = float(style_cfg.get("legend_font_size", self.LEGEND_FONT_SIZE - 1))
+        line_weight = float(style_cfg.get("line_weight", self.LINE_WEIGHT))
+        axis_weight = float(style_cfg.get("axis_weight", self.AXIS_WEIGHT))
+        grid_weight = float(style_cfg.get("grid_weight", self.GRID_WEIGHT))
+        border_color = self._safe_hex_to_int(style_cfg.get("border_color"), self.CHART_BORDER_COLOR)
+        grid_color = self._safe_hex_to_int(style_cfg.get("grid_color"), self.GRID_COLOR)
+
         # 图表整体样式
-        chartApi.ChartArea.Format.Line.ForeColor.RGB = self.CHART_BORDER_COLOR
+        chartApi.ChartArea.Format.Line.ForeColor.RGB = border_color
 
         # 坐标轴格式
-        chartApi.Axes(1).MajorTickMark = xw.constants.Constants.xlCross
-        chartApi.Axes(1).Format.Line.Weight = self.AXIS_WEIGHT
-        chartApi.Axes(1).Format.Line.ForeColor.RGB = 0
-        chartApi.Axes(2, 1).MajorTickMark = xw.constants.Constants.xlInside
-        chartApi.Axes(2, 1).Format.Line.Weight = self.AXIS_WEIGHT
-        chartApi.Axes(2, 1).Format.Line.ForeColor.RGB = 0
-        chartApi.Axes(2, 1).MinorUnit = 0.001 if ytitle == 'ΔAd' else 0.01
+        x_axis = chartApi.Axes(1)
+        y_axis = chartApi.Axes(2, 1)
+        sec_axis = chartApi.Axes(2, 2) if int(temp_index) != 0 else None
+        active_axes = (x_axis, y_axis, sec_axis) if sec_axis is not None else (x_axis, y_axis)
 
-        if int(temp_index) != 0:
-            chartApi.Axes(2, 2).MajorTickMark = xw.constants.Constants.xlInside
-            chartApi.Axes(2, 2).Format.Line.Weight = self.AXIS_WEIGHT
-            chartApi.Axes(2, 2).Format.Line.ForeColor.RGB = 0
+        x_axis.MajorTickMark = xw.constants.Constants.xlCross
+        y_axis.MajorTickMark = xw.constants.Constants.xlInside
+        if sec_axis is not None:
+            sec_axis.MajorTickMark = xw.constants.Constants.xlInside
+        for axis_obj in active_axes:
+            axis_obj.Format.Line.Weight = axis_weight
+            axis_obj.Format.Line.ForeColor.RGB = 0
 
-        # X轴格式
-        chartApi.Axes(1).TickLabels.NumberFormatLocal = "h:mm;@"
+        base_ytitle = default_ytitle if default_ytitle is not None else ytitle
+        y_minor_unit = y_axis_cfg.get("minor_unit")
+        if y_minor_unit is None:
+            y_minor_unit = 0.001 if base_ytitle == 'ΔAd' else 0.01
+        self._apply_axis_scale(
+            y_axis,
+            resolve_axis_scale(y_axis_cfg.get("scale")),
+            major_unit=y_axis_cfg.get("major_unit"),
+            minor_unit=y_minor_unit,
+            reverse=bool(y_axis_cfg.get("reverse", False)),
+            number_format=y_axis_cfg.get("number_format", ""),
+        )
+
+        def set_axis_title(axis_obj, text):
+            axis_obj.HasTitle = True
+            axis_obj.AxisTitle.Characters.Text = text
+            title_font = axis_obj.AxisTitle.Format.TextFrame2.TextRange.Font
+            title_font.Name = font_name
+            title_font.Size = axis_title_font_size
+            title_font.Bold = 1
+
+        # X轴格式与标题
+        x_axis.TickLabels.NumberFormatLocal = x_axis_cfg.get("number_format") or "h:mm;@"
+        x_title = x_axis_cfg.get("title") or ""
+        if x_title:
+            set_axis_title(x_axis, x_title)
 
         # 网格线
         chartApi.SetElement(334)  # 主要网格线
         chartApi.SetElement(330)  # 次要网格线
-        chartApi.Axes(1).MajorGridlines.Format.Line.ForeColor.RGB = self.GRID_COLOR
-        chartApi.Axes(1).MajorGridlines.Format.Line.Weight = self.GRID_WEIGHT
-        chartApi.Axes(2).MajorGridlines.Format.Line.ForeColor.RGB = self.GRID_COLOR
-        chartApi.Axes(2).MajorGridlines.Format.Line.Weight = self.GRID_WEIGHT
+        for axis_obj in (x_axis, chartApi.Axes(2)):
+            axis_obj.MajorGridlines.Format.Line.ForeColor.RGB = grid_color
+            axis_obj.MajorGridlines.Format.Line.Weight = grid_weight
 
         # 图表标题
         chartApi.SetElement(2)
         chartApi.ChartTitle.Format.TextFrame2.TextRange.Characters.Text = chart_title
-        chartApi.ChartTitle.Format.TextFrame2.TextRange.Font.Name = "Calibri"
-        chartApi.ChartTitle.Format.TextFrame2.TextRange.Characters.Font.Size = self.TITLE_FONT_SIZE
+        chartApi.ChartTitle.Format.TextFrame2.TextRange.Font.Name = font_name
+        chartApi.ChartTitle.Format.TextFrame2.TextRange.Characters.Font.Size = resolved_title_font_size
         chartApi.ChartTitle.Format.TextFrame2.TextRange.Characters.Font.Bold = 1
 
-        # Y轴标题
-        chartApi.Axes(2, 1).HasTitle = True
-        chartApi.Axes(2, 1).AxisTitle.Characters.Text = ytitle
-        chartApi.Axes(2, 1).AxisTitle.Format.TextFrame2.TextRange.Font.Name = "Calibri"
-        chartApi.Axes(2, 1).AxisTitle.Format.TextFrame2.TextRange.Font.Size = self.AXIS_TITLE_FONT_SIZE
-        chartApi.Axes(2, 1).AxisTitle.Format.TextFrame2.TextRange.Font.Bold = 1
-
-        if int(temp_index) != 0:
-            # Y2轴标题
-            chartApi.Axes(2, 2).HasTitle = True
-            if temp_index == -1:
-                chartApi.Axes(2, 2).AxisTitle.Characters.Text = 'ΔAd'
-            else:
-                chartApi.Axes(2, 2).AxisTitle.Characters.Text = wb.sheets[sheetnames[7]].range(1, int(temp_index)).value
-            chartApi.Axes(2, 2).AxisTitle.Format.TextFrame2.TextRange.Font.Name = "Calibri"
-            chartApi.Axes(2, 2).AxisTitle.Format.TextFrame2.TextRange.Font.Size = self.AXIS_TITLE_FONT_SIZE
-            chartApi.Axes(2, 2).AxisTitle.Format.TextFrame2.TextRange.Font.Bold = 1
+        # 主/副Y轴标题
+        set_axis_title(y_axis, ytitle)
+        if sec_axis is not None:
+            sec_title = (
+                secondary_axis_cfg.get("title")
+                or ('ΔAd' if temp_index == -1 else wb.sheets[sheetnames[7]].range(1, int(temp_index)).value)
+            )
+            set_axis_title(sec_axis, sec_title)
 
         # 坐标轴字体
-        chartApi.Axes(1).TickLabels.Font.Size = self.AXIS_FONT_SIZE
-        chartApi.Axes(1).TickLabels.Font.Bold = 1
-        chartApi.Axes(2, 1).TickLabels.Font.Size = self.AXIS_FONT_SIZE
-        chartApi.Axes(2, 1).TickLabels.Font.Bold = 1
-        if int(temp_index) != 0:
-            chartApi.Axes(2, 2).TickLabels.Font.Size = self.AXIS_FONT_SIZE
-            chartApi.Axes(2, 2).TickLabels.Font.Bold = 1
+        for axis_obj in active_axes:
+            axis_obj.TickLabels.Font.Size = axis_font_size
+            axis_obj.TickLabels.Font.Bold = 1
 
         # 图例
-        chartApi.Legend.Format.TextFrame2.TextRange.Font.Size = self.LEGEND_FONT_SIZE - 1
-        chartApi.Legend.Format.TextFrame2.TextRange.Font.Bold = 1
+        if legend_cfg.get("show", True):
+            chartApi.Legend.Format.TextFrame2.TextRange.Font.Size = legend_font_size
+            chartApi.Legend.Format.TextFrame2.TextRange.Font.Bold = 1
 
         # 统一设置线宽
         series_count = chartApi.SeriesCollection().Count
-        for count in range(1, series_count):
-            chartApi.FullSeriesCollection(count).Format.Line.Weight = self.LINE_WEIGHT
+        for count in range(1, series_count + 1):
+            chartApi.FullSeriesCollection(count).Format.Line.Weight = line_weight
 
-    def _add_experiment_annotations(self, chartApi, expInfo, timearr, chart_source, secondary_axis_series_count):
+    def _add_experiment_annotations(
+        self,
+        chartApi,
+        expInfo,
+        timearr,
+        chart_source,
+        secondary_axis_series_count,
+        show_exp_labels=None,
+        style_cfg=None,
+    ):
         """
         添加实验信息标注到图表
 
@@ -2689,19 +2806,26 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
             expInfo: 实验信息字典
             timearr: 时间数组
             chart_source: 图表来源标识
+            secondary_axis_series_count: 副坐标轴系列数
+            show_exp_labels: 是否在标注框上显示活动文字标签
+            style_cfg: 样式配置
         """
+        style_cfg = style_cfg or DEFAULT_STYLE
+        annotation_colors = style_cfg.get("annotation_colors") or self.CHART_COLORS
+        annotation_line_weight = float(style_cfg.get("annotation_line_weight", self.ANNOTATION_LINE_WEIGHT))
+        label_font_size = float(style_cfg.get("label_font_size", self.LABEL_FONT_SIZE))
+        ratio = float(style_cfg.get("annotation_box_ratio", 0.15))
+        if show_exp_labels is None:
+            show_exp_labels = chart_source in ("Diff45", "Diff1050", "Diff1550")
+
         # 获取当前系列数量，用于后续图例删除
         initial_series_count = chartApi.SeriesCollection().Count + 1
-        # initial_series_count -= secondary_axis_series_count if secondary_axis_series_count <= 0 else 0
         initial_series_count -= secondary_axis_series_count
-        # axis_index = 2 if secondary_axis_series_count > 0 else 1
         axis_index = 1
         target_axis = chartApi.Axes(2, axis_index)
 
         # 定义正则表达式，检测activity是否为纯数字
         pattern = r'^-?\d+(\.\d+)?$'
-
-        ratio = 0.15 # 文字框缩放比例
 
         for nitem, item in enumerate(expInfo['schedule']):
             # 处理时间数据
@@ -2734,7 +2858,7 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
 
             series = chartApi.SeriesCollection().NewSeries()
             series.AxisGroup = axis_index
-            itemColor = self.hexColor2Int(self.CHART_COLORS[nitem % len(self.CHART_COLORS)])
+            itemColor = self.hexColor2Int(annotation_colors[nitem % len(annotation_colors)])
 
             if len(t) == 2:  # 时间段 - 画框
                 pointIdx = 3 if nitem % 2 == 0 else 6
@@ -2757,29 +2881,29 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
 
             # 设置序列格式
             series.ChartType = 75  # xlLine
-            series.Format.Line.Weight = self.ANNOTATION_LINE_WEIGHT
+            series.Format.Line.Weight = annotation_line_weight
             series.Format.Line.DashStyle = 4  # 虚线
             series.Format.Line.ForeColor.RGB = itemColor
             series.Name = f"_ANNOTATION_BOX_{nitem}"
 
-            # 在特定图表上添加标签
-            if chart_source in ("Diff45", "Diff1050", "Diff1550"):
+            # 按单图 show_exp_labels 控制是否添加活动文字标签
+            if show_exp_labels:
                 series.Points(pointIdx).ApplyDataLabels()
                 series.Points(pointIdx).DataLabel.Text = item["activity"]
-                series.Points(pointIdx).DataLabel.Font.Size = self.LABEL_FONT_SIZE
+                series.Points(pointIdx).DataLabel.Font.Size = label_font_size
                 series.Points(pointIdx).DataLabel.Font.Bold = 1
                 series.Points(pointIdx).DataLabel.Format.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = itemColor
                 series.Points(pointIdx).DataLabel.Position = xw.constants.DataLabelPosition.xlLabelPositionCenter
 
             # 隐藏图例 - 删除标注线的图例项
-            current_series_count = chartApi.SeriesCollection().Count
-            leg = chartApi.Legend.LegendEntries(initial_series_count)
-            leg.Delete()
+            if chartApi.HasLegend:
+                leg = chartApi.Legend.LegendEntries(initial_series_count)
+                leg.Delete()
 
 
     def _add_chart_annotations(self, wb, sheetnames, expInfo, Chpath, chart_config=None):
         """
-        添加图表标注和备注
+        添加图表标注和备注（按 JSON annotations 配置动态渲染）
 
         Args:
             wb: Excel工作簿对象
@@ -2788,74 +2912,58 @@ class GUI_Dialog(QWidget, QTUI.Ui_Data_Processing):
             Chpath: 数据文件路径
             chart_config: 图表JSON配置
         """
-        # 添加备注文本框
-        if expInfo:
-            self.GuiRefresh(self.Status, 'Adding remarks')
-            remark_key = "classic_remark_box" if self.classicCheckBox.isChecked() else "remark_box"
-            remark_bounds = get_annotation_bounds(chart_config or {}, remark_key)
-            if remark_bounds is None:
-                remark_bounds = (
-                    self.CHART_LEFT + self.CHART_WIDTH * 2,
-                    self.CHART_TOP + self.CHART_HEIGHT * 1,
-                    self.CHART_WIDTH / 2,
-                    self.CHART_HEIGHT,
-                )
-            textbox = wb.sheets[sheetnames[4]].shapes.api.AddTextbox(
+        annotations = get_annotations(chart_config or {}, classic=self.classicCheckBox.isChecked())
+        if not annotations:
+            annotations = get_annotations({
+                "annotations": {
+                    "title_box": {
+                        "left": self.CHART_LEFT, "top": self.CHART_TOP - 100,
+                        "width": self.CHART_WIDTH * 3, "height": 100,
+                        "font_size": self.MAIN_TITLE_FONT_SIZE,
+                    },
+                    "remark_box": {
+                        "mode": "all",
+                        "left": self.CHART_LEFT + self.CHART_WIDTH * 2, "top": self.CHART_TOP + self.CHART_HEIGHT,
+                        "width": self.CHART_WIDTH / 2, "height": self.CHART_HEIGHT,
+                        "font_size": self.ANNOTATION_FONT_SIZE,
+                    },
+                }
+            }, classic=self.classicCheckBox.isChecked())
+
+        title_default = Chpath.split('\\')[-2]
+        for item in annotations:
+            kind = item["kind"]
+            if kind == "remark":
+                if not expInfo:
+                    continue
+                self.GuiRefresh(self.Status, 'Adding remarks')
+                text = item["text"] or ("备注:\n" + (expInfo.get('remark', '') if expInfo.get('remark') else ""))
+            elif kind == "title":
+                text = item["text"] or title_default
+            else:
+                text = item["text"]
+
+            bounds = item["bounds"]
+            box = wb.sheets[sheetnames[4]].shapes.api.AddTextbox(
                 Orientation=1,  # 水平方向
-                Left=remark_bounds[0],
-                Top=remark_bounds[1],
-                Width=remark_bounds[2],
-                Height=remark_bounds[3],
+                Left=bounds["left"],
+                Top=bounds["top"],
+                Width=bounds["width"],
+                Height=bounds["height"],
             )
-            # 显示备注内容，如果没有备注则显示默认文本
-            remark_text = "备注:\n" + (expInfo.get('remark', '') if expInfo.get('remark') else "")
-            textbox.TextFrame2.TextRange.Characters.Text = remark_text
-            textbox.TextFrame2.TextRange.ParagraphFormat.Alignment = 2  # 居中
-            textbox.TextFrame2.TextRange.Characters.Font.Name = "Times New Roman"
-            textbox.TextFrame2.TextRange.Characters.Font.Size = self.ANNOTATION_FONT_SIZE
-            textbox.TextFrame2.TextRange.Characters.Font.Bold = 1
-            textbox.Placement = xw.constants.Placement.xlFreeFloating
-
-        # 添加标题文本框
-        title_bounds = get_annotation_bounds(chart_config or {}, "title_box")
-        if title_bounds is None:
-            title_bounds = (
-                self.CHART_LEFT,
-                self.CHART_TOP - 100,
-                self.CHART_WIDTH * 3,
-                100,
-            )
-        titlebox = wb.sheets[sheetnames[4]].shapes.api.AddTextbox(
-            Orientation=1,
-            Left=title_bounds[0],
-            Top=title_bounds[1],
-            Width=title_bounds[2],
-            Height=title_bounds[3],
-        )
-        titlebox.Fill.ForeColor.RGB = xw.utils.rgb_to_int(self.TITLE_BOX_COLOR)
-        titlebox.TextFrame2.TextRange.Characters.Text = Chpath.split('\\')[-2]
-        titlebox.TextFrame2.VerticalAnchor = 3  # 垂直居中
-        titlebox.TextFrame2.TextRange.Characters.Font.Name = "Times New Roman"
-        titlebox.TextFrame2.TextRange.Characters.Font.Size = self.MAIN_TITLE_FONT_SIZE
-        titlebox.TextFrame2.TextRange.Characters.Font.Bold = 1
-        titlebox.Placement = xw.constants.Placement.xlFreeFloating
-
-        duplicate_title_bounds = get_annotation_bounds(chart_config or {}, "duplicate_title_box")
-        if duplicate_title_bounds is not None:
-            duplicate_titlebox = wb.sheets[sheetnames[4]].shapes.api.AddTextbox(
-                Orientation=1,
-                Left=duplicate_title_bounds[0],
-                Top=duplicate_title_bounds[1],
-                Width=duplicate_title_bounds[2],
-                Height=duplicate_title_bounds[3],
-            )
-            duplicate_titlebox.Fill.ForeColor.RGB = xw.utils.rgb_to_int(self.TITLE_BOX_COLOR)
-            duplicate_titlebox.TextFrame2.TextRange.Characters.Text = Chpath.split('\\')[-2]
-            duplicate_titlebox.TextFrame2.VerticalAnchor = 3
-            duplicate_titlebox.TextFrame2.TextRange.Characters.Font.Name = "Times New Roman"
-            duplicate_titlebox.TextFrame2.TextRange.Characters.Font.Size = self.MAIN_TITLE_FONT_SIZE
-            duplicate_titlebox.TextFrame2.TextRange.Characters.Font.Bold = 1
-            duplicate_titlebox.Placement = xw.constants.Placement.xlFreeFloating
+            fill_int = self._safe_hex_to_int(item.get("fill_color"))
+            if fill_int is not None:
+                box.Fill.ForeColor.RGB = fill_int
+            box.TextFrame2.TextRange.Characters.Text = text
+            if kind == "title":
+                box.TextFrame2.VerticalAnchor = 3  # 垂直居中
+            alignment = ANNOTATION_ALIGNMENTS.get(item.get("alignment", "center"))
+            if alignment is not None:
+                box.TextFrame2.TextRange.ParagraphFormat.Alignment = alignment
+            box.TextFrame2.TextRange.Characters.Font.Name = item.get("font_name") or "Times New Roman"
+            box.TextFrame2.TextRange.Characters.Font.Size = float(item.get("font_size") or self.ANNOTATION_FONT_SIZE)
+            box.TextFrame2.TextRange.Characters.Font.Bold = 1
+            box.Placement = xw.constants.Placement.xlFreeFloating
 
     # ==================== 窗口事件处理 ====================
 
