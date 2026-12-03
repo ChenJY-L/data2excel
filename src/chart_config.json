@@ -1,54 +1,132 @@
 {
   "version": 1,
+  "defaults": {
+    "font_name": "Calibri",
+    "title_font_size": 28,
+    "axis_font_size": 18,
+    "axis_title_font_size": 18,
+    "legend_font_size": 17,
+    "label_font_size": 28,
+    "line_weight": 1.5,
+    "marker_style": 8,
+    "marker_size": 5,
+    "border_color": "#D9D9D9",
+    "grid_color": "#D9D9D9",
+    "grid_weight": 0.75,
+    "axis_weight": 1.5,
+    "x_padding_ratio": 0.05,
+    "x_number_format": "h:mm;@",
+    "legend": {
+      "show": true,
+      "position": "bottom"
+    },
+    "annotation_line_weight": 2.5,
+    "annotation_box_ratio": 0.15,
+    "annotation_colors": [
+      "#60966d",
+      "#5b3660",
+      "#018abe",
+      "#e90f44",
+      "#63adee",
+      "#924c63",
+      "#7c8fa3"
+    ]
+  },
+  "secondary_axis_presets": [
+    {
+      "match": "TC1实际温度",
+      "min": 28,
+      "max_floor": 30,
+      "max_pad": 1
+    },
+    {
+      "match": "功率",
+      "min": 0,
+      "max": 1
+    },
+    {
+      "match": "Default",
+      "min": 20,
+      "max_floor": 25,
+      "max_pad": 1
+    }
+  ],
   "annotations": {
     "title_box": {
-      "left": 400,
-      "top": 300,
-      "width": 2100,
-      "height": 100
+      "kind": "title",
+      "mode": "all",
+      "bounds": {
+        "left": 400,
+        "top": 300,
+        "width": 2100,
+        "height": 100
+      },
+      "fill_color": "#FFFF00"
     },
     "duplicate_title_box": {
-      "left": 400,
-      "top": 2090,
-      "width": 1750,
-      "height": 100
+      "kind": "title",
+      "mode": "all",
+      "bounds": {
+        "left": 400,
+        "top": 2090,
+        "width": 1750,
+        "height": 100
+      },
+      "fill_color": "#FFFF00"
     },
     "remark_box": {
-      "left": 2150,
-      "top": 3550,
-      "width": 590,
-      "height": 330
+      "kind": "remark",
+      "mode": "default",
+      "bounds": {
+        "left": 2150,
+        "top": 3550,
+        "width": 590,
+        "height": 330
+      }
     }
   },
   "charts": [
     {
       "source": "Diff12",
       "title": "12环差分信号vs.室温",
-      "temp": 4,
       "info": false,
       "bounds": {
         "left": 400,
         "top": 400,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 4
+        }
       }
     },
     {
       "source": "Diff45",
       "title": "45环差分信号vs.测头相对扶手高度(cm)",
-      "temp": 33,
       "info": false,
       "bounds": {
         "left": 1100,
         "top": 400,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 33
+        }
       }
     },
     {
       "source": "1050",
       "title": "1050nm单环吸光度vs.测头下实际温度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 1800,
@@ -60,7 +138,6 @@
     {
       "source": "1050",
       "title": "1050nm单环吸光度vs.测头下实际温度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 400,
@@ -82,7 +159,6 @@
     {
       "source": "1314",
       "title": "1314nm单环吸光度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 2500,
@@ -94,31 +170,44 @@
     {
       "source": "Diff23",
       "title": "23环差分信号vs.测头旁皮肤温度",
-      "temp": 5,
       "info": true,
       "bounds": {
         "left": 400,
         "top": 800,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 5
+        }
       }
     },
     {
       "source": "Diff1050",
       "title": "1050nm差分吸光度vs.侧头下实际温度",
-      "temp": 12,
       "info": true,
       "bounds": {
         "left": 1100,
         "top": 800,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 12
+        }
       }
     },
     {
       "source": "Diff1050",
       "title": "1050nm差分吸光度",
-      "temp": 12,
       "info": true,
       "bounds": {
         "left": 400,
@@ -140,7 +229,6 @@
     {
       "source": "1219",
       "title": "1219nm单环吸光度",
-      "temp": 0,
       "info": true,
       "bounds": {
         "left": 1800,
@@ -152,7 +240,6 @@
     {
       "source": "1219",
       "title": "1219nm单环吸光度",
-      "temp": 0,
       "info": true,
       "bounds": {
         "left": 2150,
@@ -166,7 +253,6 @@
     {
       "source": "1409",
       "title": "1409nm单环吸光度",
-      "temp": 0,
       "info": true,
       "bounds": {
         "left": 2500,
@@ -178,19 +264,25 @@
     {
       "source": "Diff34",
       "title": "34环差分信号vs.加热功率",
-      "temp": 15,
       "info": false,
       "bounds": {
         "left": 400,
         "top": 1200,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 15
+        }
       }
     },
     {
       "source": "Diff1219",
       "title": "1219nm差分吸光度",
-      "temp": 12,
       "info": true,
       "bounds": {
         "left": 2150,
@@ -199,32 +291,22 @@
         "height": 340
       },
       "key": "Diff1219_copy",
-      "ignore_series": [],
-      "secondary_axis": {
-        "enabled": false,
-        "source": "none"
-      }
+      "ignore_series": []
     },
     {
       "source": "1550",
       "title": "1550nm单环吸光度",
-      "temp": 15,
       "info": false,
       "bounds": {
         "left": 1800,
         "top": 1200,
         "width": 700,
         "height": 400
-      },
-      "secondary_axis": {
-        "enabled": false,
-        "source": "none"
       }
     },
     {
       "source": "1550",
       "title": "1550nm单环吸光度vs,加热功率",
-      "temp": 15,
       "info": false,
       "bounds": {
         "left": 400,
@@ -233,12 +315,19 @@
         "height": 340
       },
       "key": "1550_copy",
-      "ignore_series": []
+      "ignore_series": [],
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 15
+        }
+      }
     },
     {
       "source": "Diff1550",
       "title": "1550nm差分吸光度",
-      "temp": 33,
       "info": true,
       "bounds": {
         "left": 400,
@@ -247,45 +336,30 @@
         "height": 340
       },
       "key": "Diff1550_copy",
-      "ignore_series": []
+      "ignore_series": [],
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 33
+        }
+      }
     },
     {
       "source": "1609",
       "title": "1609nm单环吸光度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 2500,
         "top": 1200,
         "width": 700,
         "height": 400
-      },
-      "temp_correlation": {
-        "corrected": {
-          "source": "Diff1550-Diff1050-temp",
-          "title": "温度校正后的波长差分",
-          "temp": 0,
-          "bounds": {
-            "left": 2500,
-            "top": 1200,
-            "width": 700,
-            "height": 400
-          }
-        },
-        "original": {
-          "bounds": {
-            "left": 2500,
-            "top": 1200,
-            "width": 700,
-            "height": 400
-          }
-        }
       }
     },
     {
       "source": "Diff1219",
       "title": "1219nm差分吸光度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 1100,
@@ -306,7 +380,6 @@
     {
       "source": "Diff1550-Diff1050",
       "title": "Diff1550-Diff1050",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 400,
@@ -324,7 +397,6 @@
     {
       "source": "Diff1550-Diff1050-kDiff1219",
       "title": "Diff1550-k1×1050-k2×1219-k3×1314",
-      "temp": 33,
       "info": true,
       "bounds": {
         "left": 400,
@@ -333,12 +405,19 @@
         "height": 340
       },
       "key": "Diff1550-Diff1050-kDiff1219_copy",
-      "ignore_series": []
+      "ignore_series": [],
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 33
+        }
+      }
     },
     {
       "source": "Diff1550-Diff1050",
       "title": "Diff1550-Diff1050",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 400,
@@ -356,7 +435,6 @@
     {
       "source": "Diff45",
       "title": "45环差分信号vs.测头相对扶手高度(cm)",
-      "temp": 33,
       "info": false,
       "bounds": {
         "left": 2150,
@@ -364,16 +442,11 @@
         "width": 1750,
         "height": 340
       },
-      "key": "Diff45_copy",
-      "secondary_axis": {
-        "enabled": false,
-        "source": "none"
-      }
+      "key": "Diff45_copy"
     },
     {
       "source": "Ring-5",
       "title": "5环单环信号",
-      "temp": 33,
       "info": false,
       "bounds": {
         "left": 2150,
@@ -381,42 +454,51 @@
         "width": 1750,
         "height": 340
       },
-      "key": "Diff45_copy_copy",
-      "secondary_axis": {
-        "enabled": false,
-        "source": "none"
-      }
+      "key": "Diff45_copy_copy"
     }
   ],
   "classic_charts": [
     {
       "source": "Diff12",
       "title": "12环差分信号vs.室温",
-      "temp": 4,
       "info": false,
       "bounds": {
         "left": 400,
         "top": 400,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 4
+        }
       }
     },
     {
       "source": "Diff23",
       "title": "23环差分信号vs.测头旁皮肤温度",
-      "temp": 5,
       "info": false,
       "bounds": {
         "left": 1100,
         "top": 400,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 5
+        }
       }
     },
     {
       "source": "1050",
       "title": "1050nm单环吸光度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 1800,
@@ -428,7 +510,6 @@
     {
       "source": "1050",
       "title": "1050nm单环吸光度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 1100,
@@ -442,7 +523,6 @@
     {
       "source": "1314",
       "title": "1314nm单环吸光度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 2500,
@@ -454,31 +534,44 @@
     {
       "source": "Diff34",
       "title": "34环差分信号vs.加热功率",
-      "temp": 15,
       "info": true,
       "bounds": {
         "left": 400,
         "top": 800,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 15
+        }
       }
     },
     {
       "source": "Diff45",
       "title": "45环差分信号vs.测头相对扶手高度(cm)",
-      "temp": 33,
       "info": true,
       "bounds": {
         "left": 1100,
         "top": 800,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 33
+        }
       }
     },
     {
       "source": "1219",
       "title": "1219nm单环吸光度",
-      "temp": 0,
       "info": true,
       "bounds": {
         "left": 1800,
@@ -490,7 +583,6 @@
     {
       "source": "1219",
       "title": "1219nm单环吸光度",
-      "temp": 0,
       "info": true,
       "bounds": {
         "left": 2850,
@@ -504,7 +596,6 @@
     {
       "source": "1409",
       "title": "1409nm单环吸光度",
-      "temp": 0,
       "info": true,
       "bounds": {
         "left": 2500,
@@ -516,19 +607,25 @@
     {
       "source": "Diff1050",
       "title": "1050nm差分吸光度",
-      "temp": 33,
       "info": false,
       "bounds": {
         "left": 400,
         "top": 1200,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 33
+        }
       }
     },
     {
       "source": "Diff1050",
       "title": "1050nm差分吸光度",
-      "temp": 33,
       "info": false,
       "bounds": {
         "left": 1100,
@@ -537,24 +634,38 @@
         "height": 340
       },
       "key": "Diff1050_copy",
-      "ignore_series": []
+      "ignore_series": [],
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 33
+        }
+      }
     },
     {
       "source": "Diff1219",
       "title": "1219nm差分吸光度vs.测头下实际温度",
-      "temp": 12,
       "info": true,
       "bounds": {
         "left": 1100,
         "top": 1200,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 12
+        }
       }
     },
     {
       "source": "Diff1219",
       "title": "1219nm差分吸光度vs.测头下实际温度",
-      "temp": 12,
       "info": true,
       "bounds": {
         "left": 2850,
@@ -563,12 +674,19 @@
         "height": 340
       },
       "key": "Diff1219_copy",
-      "ignore_series": []
+      "ignore_series": [],
+      "secondary_axis": {
+        "enabled": true,
+        "source": "temperature",
+        "match": {
+          "type": "column",
+          "value": 12
+        }
+      }
     },
     {
       "source": "1550",
       "title": "1550nm单环吸光度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 1800,
@@ -580,7 +698,6 @@
     {
       "source": "1550",
       "title": "1550nm单环吸光度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 1100,
@@ -594,7 +711,6 @@
     {
       "source": "Diff1550",
       "title": "1550nm差分吸光度",
-      "temp": 0,
       "info": true,
       "bounds": {
         "left": 1100,
@@ -607,20 +723,22 @@
     },
     {
       "source": "Diff1550-Diff1050",
-      "title": "Diff1550-Diff1050",
-      "temp": 0,
+      "title": "Diff1550-Diff1050 vs.血糖值",
       "info": false,
       "bounds": {
         "left": 2500,
         "top": 1200,
         "width": 700,
         "height": 400
+      },
+      "secondary_axis": {
+        "enabled": true,
+        "source": "glucose"
       }
     },
     {
       "source": "Diff1550-Diff1050",
       "title": "Diff1550-Diff1050",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 1100,
@@ -634,34 +752,12 @@
     {
       "source": "1609",
       "title": "1609nm单环吸光度",
-      "temp": 0,
       "info": false,
       "bounds": {
         "left": 2500,
         "top": 1200,
         "width": 700,
         "height": 400
-      },
-      "temp_correlation": {
-        "corrected": {
-          "source": "Diff1550-Diff1050-temp",
-          "title": "温度校正后的波长差分",
-          "temp": 0,
-          "bounds": {
-            "left": 2500,
-            "top": 1200,
-            "width": 700,
-            "height": 400
-          }
-        },
-        "original": {
-          "bounds": {
-            "left": 2500,
-            "top": 1200,
-            "width": 700,
-            "height": 400
-          }
-        }
       }
     }
   ]

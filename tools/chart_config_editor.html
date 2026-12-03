@@ -58,6 +58,13 @@
     button.primary:hover { color: #fff; opacity: 0.92; }
     button.danger { color: var(--danger); }
 
+    button.tab-active {
+      background: var(--accent-weak);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
     button:disabled {
       cursor: not-allowed;
       opacity: 0.45;
@@ -79,7 +86,7 @@
     }
 
     textarea {
-      min-height: 120px;
+      min-height: 90px;
       resize: vertical;
       font-family: Consolas, "Cascadia Mono", monospace;
       font-size: 12px;
@@ -136,7 +143,7 @@
 
     .workspace {
       display: grid;
-      grid-template-columns: 240px minmax(520px, 1fr) 272px;
+      grid-template-columns: 240px minmax(520px, 1fr) 300px;
       gap: 10px;
       padding: 10px;
       min-height: 0;
@@ -175,6 +182,12 @@
     .field-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .field-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
     }
 
@@ -233,6 +246,10 @@
     .item.active {
       border-color: var(--accent);
       background: var(--accent-weak);
+    }
+
+    .item.disabled-item {
+      opacity: 0.55;
     }
 
     .item small {
@@ -336,6 +353,11 @@
       color: #2e1065;
     }
 
+    .rect.disabled {
+      border-style: dashed;
+      opacity: 0.45;
+    }
+
     .rect.selected {
       outline: 3px solid rgba(37, 99, 235, 0.32);
       z-index: 5;
@@ -403,6 +425,13 @@
       min-height: auto;
     }
 
+    .inline-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
     select[multiple] { min-height: 110px; }
 
     /* Bottom drawer */
@@ -411,7 +440,7 @@
       border-top: 1px solid var(--line);
       box-shadow: 0 -4px 16px rgba(23, 32, 51, 0.06);
       transition: max-height 0.18s ease;
-      max-height: 320px;
+      max-height: 360px;
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -425,21 +454,51 @@
       gap: 8px;
       padding: 6px 12px;
       border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+
+    .drawer-pane {
+      padding: 10px 12px;
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
     }
 
     .drawer-body {
       display: grid;
       grid-template-columns: 1fr 300px;
       gap: 10px;
-      padding: 10px 12px;
-      flex: 1;
-      min-height: 0;
+      height: 100%;
     }
 
     .drawer-body textarea {
       width: 100%;
       height: 100%;
-      min-height: 140px;
+      min-height: 160px;
+    }
+
+    .defaults-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+    }
+
+    .preset-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .preset-table th, .preset-table td {
+      border: 1px solid var(--line);
+      padding: 4px 6px;
+      text-align: left;
+    }
+
+    .preset-table th {
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 600;
     }
 
     .validation-panel {
@@ -450,7 +509,7 @@
       font-size: 12px;
       line-height: 1.45;
       overflow: auto;
-      min-height: 140px;
+      min-height: 160px;
     }
 
     .validation-panel ul {
@@ -522,6 +581,7 @@
       <span class="spacer"></span>
 
       <button id="flattenDuplicates" title="将旧 duplicate 字段拆分为独立图表">迁移旧副图</button>
+      <button id="openGlobalSettings" title="展开全局样式与副轴预设">全局 / 预设</button>
       <button id="toggleDrawer" title="展开/收起 JSON 与校验面板">JSON / 校验</button>
     </header>
 
@@ -617,6 +677,52 @@
             </div>
           </div>
 
+          <div id="annotationFields" class="stack" style="display: none;">
+            <div class="field-card">
+              <div class="field-card-title">标注属性</div>
+              <div class="field-grid">
+                <div>
+                  <label for="annotationKindInput">类型</label>
+                  <select id="annotationKindInput">
+                    <option value="title">标题框 (title)</option>
+                    <option value="remark">备注框 (remark)</option>
+                    <option value="text">自定义文本 (text)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="annotationModeInput">适用模式</label>
+                  <select id="annotationModeInput">
+                    <option value="all">全部模式</option>
+                    <option value="default">仅默认模式</option>
+                    <option value="classic">仅 Classic</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="annotationTextInput">文本内容 (标题/备注留空则自动生成)</label>
+                <input id="annotationTextInput" type="text" placeholder="留空使用默认目录名/备注">
+              </div>
+              <div class="field-grid-3">
+                <div>
+                  <label for="annotationFillInput">填充色</label>
+                  <input id="annotationFillInput" type="text" placeholder="#FFFF00">
+                </div>
+                <div>
+                  <label for="annotationFontSizeInput">字号</label>
+                  <input id="annotationFontSizeInput" type="number" min="6" step="1">
+                </div>
+                <div>
+                  <label for="annotationAlignInput">对齐</label>
+                  <select id="annotationAlignInput">
+                    <option value="left">左对齐</option>
+                    <option value="center">居中</option>
+                    <option value="right">右对齐</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div id="chartFields" class="stack">
             <div class="field-card">
               <div class="field-card-title">图表</div>
@@ -628,13 +734,76 @@
                 <label for="titleInput">标题</label>
                 <input id="titleInput" type="text">
               </div>
+              <div class="inline-checks">
+                <label class="check-row">
+                  <input id="enabledInput" type="checkbox">启用图表
+                </label>
+                <label class="check-row">
+                  <input id="infoInput" type="checkbox">实验标注框
+                </label>
+                <label class="check-row">
+                  <input id="showExpLabelsInput" type="checkbox">活动文字标签
+                </label>
+              </div>
+              <div class="field-grid">
+                <label class="check-row" style="align-self: end; min-height: 28px;">
+                  <input id="legendShowInput" type="checkbox">显示图例
+                </label>
+                <div>
+                  <label for="legendPositionInput">图例位置</label>
+                  <select id="legendPositionInput">
+                    <option value="bottom">底部</option>
+                    <option value="top">顶部</option>
+                    <option value="left">左侧</option>
+                    <option value="right">右侧</option>
+                    <option value="corner">右上角</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="field-card" id="primaryAxisFields">
+              <div class="field-card-title">主坐标轴 (Y / X)</div>
+              <div class="field-grid">
+                <div>
+                  <label for="yTitleInput">主Y轴标题</label>
+                  <input id="yTitleInput" type="text" placeholder="留空自动 (ΔA/ΔAd)">
+                </div>
+                <div>
+                  <label for="xTitleInput">X轴标题</label>
+                  <input id="xTitleInput" type="text" placeholder="留空不显示">
+                </div>
+              </div>
+              <div class="field-grid">
+                <div>
+                  <label for="yScaleModeInput">主Y轴范围</label>
+                  <select id="yScaleModeInput">
+                    <option value="auto">自动</option>
+                    <option value="fixed">固定范围</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="yMinorUnitInput">次刻度间隔</label>
+                  <input id="yMinorUnitInput" type="number" step="any" placeholder="默认自动">
+                </div>
+              </div>
+              <div id="yScaleRangeField" class="field-grid" style="display: none;">
+                <div>
+                  <label for="yScaleMinInput">Y 最小值</label>
+                  <input id="yScaleMinInput" type="number" step="any" placeholder="留空自动">
+                </div>
+                <div>
+                  <label for="yScaleMaxInput">Y 最大值</label>
+                  <input id="yScaleMaxInput" type="number" step="any" placeholder="留空自动">
+                </div>
+              </div>
               <label class="check-row">
-                <input id="infoInput" type="checkbox">显示信息
+                <input id="yReverseInput" type="checkbox">主Y轴倒序
               </label>
             </div>
 
-            <div class="field-card">
-              <div class="field-card-title">次坐标轴</div>
+            <div class="field-card" id="secondaryAxisFields">
+              <div class="field-card-title">副坐标轴 (Y2)</div>
               <div>
                 <label for="secondaryKindInput">类型</label>
                 <select id="secondaryKindInput">
@@ -663,6 +832,49 @@
                 <label for="secondarySeriesInput">光谱序列</label>
                 <select id="secondarySeriesInput" multiple></select>
               </div>
+              <div id="secondaryAxisOptions" class="stack" style="display: none;">
+                <div>
+                  <label for="secondaryTitleInput">副Y轴标题</label>
+                  <input id="secondaryTitleInput" type="text" placeholder="留空自动取表头/ΔAd">
+                </div>
+                <div>
+                  <label for="secondaryScaleModeInput">副Y轴范围模式</label>
+                  <select id="secondaryScaleModeInput">
+                    <option value="preset">按全局预设 (未命中则自动)</option>
+                    <option value="auto">强制自动缩放</option>
+                    <option value="fixed">固定坐标范围</option>
+                  </select>
+                </div>
+                <div id="secondaryScaleRangeField" class="field-grid" style="display: none;">
+                  <div>
+                    <label for="secondaryScaleMinInput">Y2 最小值</label>
+                    <input id="secondaryScaleMinInput" type="number" step="any" placeholder="留空自动">
+                  </div>
+                  <div>
+                    <label for="secondaryScaleMaxInput">Y2 最大值</label>
+                    <input id="secondaryScaleMaxInput" type="number" step="any" placeholder="留空自动">
+                  </div>
+                </div>
+                <div class="field-grid">
+                  <div>
+                    <label for="secondaryMajorUnitInput">Y2 主刻度</label>
+                    <input id="secondaryMajorUnitInput" type="number" step="any" placeholder="自动">
+                  </div>
+                  <div>
+                    <label for="secondaryMinorUnitInput">Y2 次刻度</label>
+                    <input id="secondaryMinorUnitInput" type="number" step="any" placeholder="自动">
+                  </div>
+                </div>
+                <div class="field-grid">
+                  <div>
+                    <label for="secondaryColorInput">系列颜色</label>
+                    <input id="secondaryColorInput" type="text" placeholder="如 #FF0000 (留空默认)">
+                  </div>
+                  <label class="check-row" style="align-self: end; min-height: 28px;">
+                    <input id="secondaryReverseInput" type="checkbox">副Y轴倒序
+                  </label>
+                </div>
+              </div>
             </div>
 
             <div class="field-card">
@@ -683,15 +895,91 @@
 
     <footer class="drawer collapsed" id="drawer">
       <div class="drawer-header">
-        <strong>JSON 与 校验</strong>
+        <button id="drawerTabJson" class="tab-active">JSON / 校验</button>
+        <button id="drawerTabDefaults">全局样式</button>
+        <button id="drawerTabPresets">副轴范围预设</button>
         <span class="spacer"></span>
+        <button id="addPresetRow" style="display: none;">+ 新增预设</button>
+        <button id="resetDefaultsBtn" style="display: none;">恢复默认样式</button>
         <button id="applyJson">应用文本</button>
         <button id="copyJson">复制 JSON</button>
         <button id="closeDrawer">收起</button>
       </div>
-      <div class="drawer-body">
-        <textarea id="jsonOutput" spellcheck="false"></textarea>
-        <div class="validation-panel" id="validationPanel"></div>
+
+      <div class="drawer-pane" id="drawerPaneJson">
+        <div class="drawer-body">
+          <textarea id="jsonOutput" spellcheck="false"></textarea>
+          <div class="validation-panel" id="validationPanel"></div>
+        </div>
+      </div>
+
+      <div class="drawer-pane" id="drawerPaneDefaults" style="display: none;">
+        <div class="defaults-grid">
+          <div>
+            <label for="defFontName">默认字体</label>
+            <input id="defFontName" type="text">
+          </div>
+          <div>
+            <label for="defTitleFontSize">标题字号</label>
+            <input id="defTitleFontSize" type="number" step="1">
+          </div>
+          <div>
+            <label for="defAxisFontSize">刻度字号</label>
+            <input id="defAxisFontSize" type="number" step="1">
+          </div>
+          <div>
+            <label for="defAxisTitleFontSize">轴标题字号</label>
+            <input id="defAxisTitleFontSize" type="number" step="1">
+          </div>
+          <div>
+            <label for="defLegendFontSize">图例字号</label>
+            <input id="defLegendFontSize" type="number" step="1">
+          </div>
+          <div>
+            <label for="defLabelFontSize">标注标签字号</label>
+            <input id="defLabelFontSize" type="number" step="1">
+          </div>
+          <div>
+            <label for="defLineWeight">线宽</label>
+            <input id="defLineWeight" type="number" step="0.25">
+          </div>
+          <div>
+            <label for="defMarkerSize">标记大小</label>
+            <input id="defMarkerSize" type="number" step="1">
+          </div>
+          <div>
+            <label for="defXPaddingRatio">X轴留白比例</label>
+            <input id="defXPaddingRatio" type="number" step="0.01">
+          </div>
+          <div>
+            <label for="defXNumberFormat">X轴时间格式</label>
+            <input id="defXNumberFormat" type="text">
+          </div>
+          <div>
+            <label for="defBorderColor">边框颜色</label>
+            <input id="defBorderColor" type="text">
+          </div>
+          <div>
+            <label for="defGridColor">网格颜色</label>
+            <input id="defGridColor" type="text">
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-pane" id="drawerPanePresets" style="display: none;">
+        <table class="preset-table">
+          <thead>
+            <tr>
+              <th>匹配关键字 (match)</th>
+              <th>最小值 (min)</th>
+              <th>固定最大值 (max)</th>
+              <th>动态上限下界 (max_floor)</th>
+              <th>动态上限余量 (max_pad)</th>
+              <th style="width: 72px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="presetTableBody"></tbody>
+        </table>
       </div>
     </footer>
   </div>
@@ -745,6 +1033,51 @@
       "Diff1050", "Diff1219", "Diff1550"
     ].map((value) => ({ value, label: value }));
 
+    const DEFAULT_STYLE = {
+      font_name: "Calibri",
+      title_font_size: 28,
+      axis_font_size: 18,
+      axis_title_font_size: 18,
+      legend_font_size: 17,
+      label_font_size: 28,
+      line_weight: 1.5,
+      marker_style: 8,
+      marker_size: 5,
+      border_color: "#D9D9D9",
+      grid_color: "#D9D9D9",
+      grid_weight: 0.75,
+      axis_weight: 1.5,
+      x_padding_ratio: 0.05,
+      x_number_format: "h:mm;@",
+      legend: { show: true, position: "bottom" },
+      annotation_line_weight: 2.5,
+      annotation_box_ratio: 0.15,
+      annotation_colors: ["#60966d", "#5b3660", "#018abe", "#e90f44", "#63adee", "#924c63", "#7c8fa3"]
+    };
+
+    const GLOBAL_DEFAULT_FIELDS = [
+      ["defFontName", "font_name", "text"],
+      ["defTitleFontSize", "title_font_size", "number"],
+      ["defAxisFontSize", "axis_font_size", "number"],
+      ["defAxisTitleFontSize", "axis_title_font_size", "number"],
+      ["defLegendFontSize", "legend_font_size", "number"],
+      ["defLabelFontSize", "label_font_size", "number"],
+      ["defLineWeight", "line_weight", "number"],
+      ["defMarkerSize", "marker_size", "number"],
+      ["defXPaddingRatio", "x_padding_ratio", "number"],
+      ["defXNumberFormat", "x_number_format", "text"],
+      ["defBorderColor", "border_color", "text"],
+      ["defGridColor", "grid_color", "text"]
+    ];
+
+    const DEFAULT_SECONDARY_AXIS_PRESETS = [
+      { match: "TC1实际温度", min: 28, max_floor: 30, max_pad: 1 },
+      { match: "功率", min: 0, max: 1 },
+      { match: "Default", min: 20, max_floor: 25, max_pad: 1 }
+    ];
+
+    const DEFAULT_EXP_LABEL_SOURCES = new Set(["Diff45", "Diff1050", "Diff1550"]);
+
     const JSON_FILE_TYPES = [{
       description: "JSON 文件",
       accept: { "application/json": [".json"] }
@@ -756,11 +1089,12 @@
     const state = {
       config: {
         version: 1,
+        defaults: clone(DEFAULT_STYLE),
+        secondary_axis_presets: clone(DEFAULT_SECONDARY_AXIS_PRESETS),
         annotations: {
-          title_box: { left: 400, top: 300, width: 2100, height: 100 },
-          duplicate_title_box: { left: 1100, top: 1700, width: 1750, height: 100 },
-          remark_box: { left: 1800, top: 800, width: 350, height: 400 },
-          classic_remark_box: { left: 2850, top: 1800, width: 350, height: 400 }
+          title_box: normalizeAnnotation("title_box", { left: 400, top: 300, width: 2100, height: 100 }),
+          duplicate_title_box: normalizeAnnotation("duplicate_title_box", { left: 400, top: 2090, width: 1750, height: 100 }),
+          remark_box: normalizeAnnotation("remark_box", { left: 2150, top: 3550, width: 590, height: 330 })
         },
         charts: [],
         classic_charts: []
@@ -768,6 +1102,7 @@
       collection: "charts",
       selected: { type: "annotation", key: "title_box" },
       selection: [{ type: "annotation", key: "title_box" }],
+      drawerTab: "json",
       scale: 0.28,
       drag: null,
       pendingMarquee: null,
@@ -783,15 +1118,28 @@
       "openJson", "jsonFile", "saveJson", "saveJsonAs", "applyJson",
       "addChart", "duplicateSelection", "addAnnotation",
       "deleteSelected", "flattenDuplicates", "copyJson",
-      "chartCollection", "annotationList", "chartList", "boardShell", "layoutBoard",
+      "openGlobalSettings", "chartCollection", "annotationList", "chartList", "boardShell", "layoutBoard",
       "zoomInput", "snapInput", "snapSizeInput", "nudgeStepInput", "selectionTitle",
       "selectionKind", "selectionCount", "validationPanel", "leftInput", "topInput",
-      "widthInput", "heightInput", "sourceInput", "titleInput",
-      "infoInput", "ignoreSeriesInput", "extraSeriesInput",
-      "secondaryKindInput", "secondaryColumnField", "secondaryColumnInput",
+      "widthInput", "heightInput",
+      "annotationFields", "annotationKindInput", "annotationModeInput",
+      "annotationTextInput", "annotationFillInput", "annotationFontSizeInput", "annotationAlignInput",
+      "sourceInput", "titleInput", "enabledInput", "infoInput", "showExpLabelsInput",
+      "legendShowInput", "legendPositionInput",
+      "primaryAxisFields", "yTitleInput", "xTitleInput", "yScaleModeInput",
+      "yMinorUnitInput", "yScaleRangeField", "yScaleMinInput", "yScaleMaxInput", "yReverseInput",
+      "ignoreSeriesInput", "extraSeriesInput",
+      "secondaryAxisFields", "secondaryKindInput", "secondaryColumnField", "secondaryColumnInput",
       "secondaryHeaderField", "secondaryHeaderInput", "secondaryFallbackInput",
       "secondarySpectralFields", "secondarySeriesInput",
+      "secondaryAxisOptions", "secondaryTitleInput", "secondaryScaleModeInput",
+      "secondaryScaleRangeField", "secondaryScaleMinInput", "secondaryScaleMaxInput",
+      "secondaryMajorUnitInput", "secondaryMinorUnitInput", "secondaryColorInput", "secondaryReverseInput",
       "chartFields", "jsonOutput", "toast", "drawer", "toggleDrawer", "closeDrawer",
+      "drawerTabJson", "drawerTabDefaults", "drawerTabPresets",
+      "drawerPaneJson", "drawerPaneDefaults", "drawerPanePresets",
+      "addPresetRow", "resetDefaultsBtn", "presetTableBody",
+      ...GLOBAL_DEFAULT_FIELDS.map(([id]) => id),
       "undoBtn", "redoBtn",
       "selectAllVisible", "clearSelection", "fitView", "alignLeft",
       "alignCenter", "alignRight", "alignTop", "alignMiddle", "alignBottom",
@@ -898,17 +1246,49 @@
       return state.config[state.collection];
     }
 
+    function normalizeAnnotation(key, raw) {
+      const source = raw && typeof raw === "object" ? raw : {};
+      const isNested = source.bounds && typeof source.bounds === "object";
+      const bounds = normalizeBounds(isNested ? source.bounds : source);
+      const isTitle = key === "title_box" || key === "duplicate_title_box";
+      const isRemark = key === "remark_box" || key === "classic_remark_box";
+      const defaultKind = isTitle ? "title" : isRemark ? "remark" : "text";
+      const defaultMode = key === "remark_box" ? "default" : key === "classic_remark_box" ? "classic" : "all";
+      const defaultFill = isTitle ? "#FFFF00" : null;
+      const defaultAlign = isTitle ? "left" : "center";
+
+      return {
+        kind: source.kind || defaultKind,
+        mode: source.mode || defaultMode,
+        text: source.text !== undefined ? String(source.text) : "",
+        bounds,
+        fill_color: "fill_color" in source ? (source.fill_color || null) : defaultFill,
+        font_name: source.font_name || "Times New Roman",
+        font_size: Number(source.font_size || 40),
+        alignment: source.alignment || defaultAlign
+      };
+    }
+
     function normalizeConfig(config) {
       const next = clone(config || {});
       next.version = next.version || 1;
-      next.annotations = next.annotations || {};
+      next.defaults = { ...clone(DEFAULT_STYLE), ...(next.defaults || {}) };
+      next.defaults.legend = { ...DEFAULT_STYLE.legend, ...(next.defaults.legend || {}) };
+      if (!Array.isArray(next.secondary_axis_presets)) {
+        next.secondary_axis_presets = clone(DEFAULT_SECONDARY_AXIS_PRESETS);
+      }
+
+      const rawAnnotations = next.annotations || {};
+      next.annotations = {};
+      Object.keys(rawAnnotations).forEach((key) => {
+        next.annotations[key] = normalizeAnnotation(key, rawAnnotations[key]);
+      });
+
       next.charts = flattenLegacyDuplicates(Array.isArray(next.charts) ? next.charts : []);
       next.classic_charts = flattenLegacyDuplicates(Array.isArray(next.classic_charts) ? next.classic_charts : []);
       [...next.charts, ...next.classic_charts].forEach((chart) => {
+        delete chart.temp_correlation;
         chart.bounds = normalizeBounds(chart.bounds);
-      });
-      Object.keys(next.annotations).forEach((key) => {
-        next.annotations[key] = normalizeBounds(next.annotations[key]);
       });
       return next;
     }
@@ -953,6 +1333,11 @@
         width: Math.max(1, Number(source.width || 700)),
         height: Math.max(1, Number(source.height || 400))
       };
+    }
+
+    function annotationBoundsOf(item) {
+      if (!item || typeof item !== "object") return null;
+      return item.bounds && typeof item.bounds === "object" ? item.bounds : item;
     }
 
     function selectionKey(selection) {
@@ -1001,9 +1386,14 @@
     function boundsOf(selection = state.selected) {
       if (!selection) return null;
       if (selection.type === "annotation") {
-        return state.config.annotations?.[selection.key] || null;
+        return annotationBoundsOf(state.config.annotations?.[selection.key]);
       }
       return currentCharts()[selection.index]?.bounds || null;
+    }
+
+    function selectedAnnotation() {
+      if (state.selected?.type !== "annotation" || selectedItems().length !== 1) return null;
+      return state.config.annotations?.[state.selected.key] || null;
     }
 
     function selectedChart() {
@@ -1049,6 +1439,8 @@
       renderLists();
       renderBoard();
       renderInspector();
+      renderGlobalDefaults();
+      renderPresetsTable();
       renderValidationPanel();
       syncJson();
       updateUndoRedoButtons();
@@ -1056,9 +1448,9 @@
 
     function renderLists() {
       el.annotationList.innerHTML = "";
-      Object.keys(state.config.annotations || {}).forEach((key) => {
+      Object.entries(state.config.annotations || {}).forEach(([key, item]) => {
         el.annotationList.appendChild(makeListItem(
-          { type: "annotation", key }, key, "annotation"
+          { type: "annotation", key }, key, item.kind || "annotation", false
         ));
       });
 
@@ -1067,15 +1459,16 @@
         el.chartList.appendChild(makeListItem(
           { type: "chart", index },
           chart.title || chart.source || `图表 ${index + 1}`,
-          chart.source || "chart"
+          chart.source || "chart",
+          chart.enabled === false
         ));
       });
     }
 
-    function makeListItem(selection, title, badge) {
+    function makeListItem(selection, title, badge, disabled) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = `item${isSelected(selection) ? " active" : ""}`;
+      button.className = `item${isSelected(selection) ? " active" : ""}${disabled ? " disabled-item" : ""}`;
       const dotClass = selection.type === "annotation" ? "annotation" : "chart";
       button.innerHTML =
         `<span class="item-dot ${dotClass}"></span>` +
@@ -1087,8 +1480,15 @@
 
     function renderBoard() {
       const rects = [];
-      Object.entries(state.config.annotations || {}).forEach(([key, bounds]) => {
-        rects.push({ selection: { type: "annotation", key }, bounds, label: key, className: "annotation" });
+      Object.entries(state.config.annotations || {}).forEach(([key, item]) => {
+        rects.push({
+          selection: { type: "annotation", key },
+          bounds: annotationBoundsOf(item),
+          label: key,
+          axisLabel: item.text ? item.text : (item.kind ? `[${item.kind}]` : ""),
+          className: "annotation",
+          disabled: false
+        });
       });
       currentCharts().forEach((chart, index) => {
         rects.push({
@@ -1096,7 +1496,8 @@
           bounds: chart.bounds,
           label: chart.source || chart.title || `图表 ${index + 1}`,
           axisLabel: secondaryAxisLabel(chart),
-          className: "chart"
+          className: "chart",
+          disabled: chart.enabled === false
         });
       });
 
@@ -1108,7 +1509,7 @@
 
       rects.forEach((item) => {
         const rect = document.createElement("div");
-        rect.className = `rect ${item.className}${isSelected(item.selection) ? " selected" : ""}`;
+        rect.className = `rect ${item.className}${item.disabled ? " disabled" : ""}${isSelected(item.selection) ? " selected" : ""}`;
         rect.style.left = `${item.bounds.left * state.scale}px`;
         rect.style.top = `${item.bounds.top * state.scale}px`;
         rect.style.width = `${item.bounds.width * state.scale}px`;
@@ -1128,6 +1529,7 @@
     function renderInspector() {
       const items = selectedItems();
       const oneItem = items.length === 1 ? items[0] : null;
+      const annotation = selectedAnnotation();
       const chart = selectedChart();
       const bounds = oneItem?.bounds || null;
 
@@ -1145,16 +1547,95 @@
       el.widthInput.value = bounds ? round(bounds.width) : "";
       el.heightInput.value = bounds ? round(bounds.height) : "";
 
+      el.annotationFields.style.display = annotation ? "grid" : "none";
+      if (annotation) {
+        el.annotationKindInput.value = annotation.kind || "text";
+        el.annotationModeInput.value = annotation.mode || "all";
+        el.annotationTextInput.value = annotation.text || "";
+        el.annotationFillInput.value = annotation.fill_color || "";
+        el.annotationFontSizeInput.value = annotation.font_size ?? 40;
+        el.annotationAlignInput.value = annotation.alignment || "center";
+      }
+
       el.chartFields.style.display = chart ? "grid" : "none";
       if (chart) {
         ensureSelectOption(el.sourceInput, chart.source || "");
         el.sourceInput.value = chart.source || "";
         el.titleInput.value = chart.title || "";
+        el.enabledInput.checked = chart.enabled !== false;
         el.infoInput.checked = Boolean(chart.info);
+        el.showExpLabelsInput.checked = chart.show_exp_labels !== undefined
+          ? Boolean(chart.show_exp_labels)
+          : DEFAULT_EXP_LABEL_SOURCES.has(chart.source);
+
+        const defaultLegend = state.config.defaults?.legend || DEFAULT_STYLE.legend;
+        const legend = { ...defaultLegend, ...(chart.legend || {}) };
+        el.legendShowInput.checked = legend.show !== false;
+        el.legendPositionInput.value = legend.position || "bottom";
+
+        renderPrimaryAxes(chart);
+        renderSecondaryAxis(chart);
+
         el.ignoreSeriesInput.value = (chart.ignore_series || []).join(",");
         el.extraSeriesInput.value = JSON.stringify(chart.extra_series || [], null, 2);
-        renderSecondaryAxis(chart);
       }
+    }
+
+    function renderPrimaryAxes(chart) {
+      const yAxis = chart.y_axis || {};
+      const xAxis = chart.x_axis || {};
+      const yScale = yAxis.scale || { mode: "auto" };
+      const yMode = yScale.mode === "fixed" ? "fixed" : "auto";
+
+      el.yTitleInput.value = yAxis.title || "";
+      el.xTitleInput.value = xAxis.title || "";
+      el.yScaleModeInput.value = yMode;
+      el.yScaleMinInput.value = yScale.min ?? "";
+      el.yScaleMaxInput.value = yScale.max ?? "";
+      el.yMinorUnitInput.value = yAxis.minor_unit ?? "";
+      el.yReverseInput.checked = Boolean(yAxis.reverse);
+      el.yScaleRangeField.style.display = yMode === "fixed" ? "grid" : "none";
+    }
+
+    function updatePrimaryAxes() {
+      const chart = selectedChart();
+      if (!chart) return;
+      pushHistory();
+
+      const yAxis = { ...(chart.y_axis || {}) };
+      const yTitle = el.yTitleInput.value.trim();
+      if (yTitle) yAxis.title = yTitle; else delete yAxis.title;
+      if (el.yScaleModeInput.value === "fixed") {
+        yAxis.scale = buildScaleObject("fixed", el.yScaleMinInput.value, el.yScaleMaxInput.value);
+      } else {
+        delete yAxis.scale;
+      }
+      const minorUnit = parseOptionalNumber(el.yMinorUnitInput.value);
+      if (minorUnit !== undefined) yAxis.minor_unit = minorUnit; else delete yAxis.minor_unit;
+      if (el.yReverseInput.checked) yAxis.reverse = true; else delete yAxis.reverse;
+      if (Object.keys(yAxis).length) chart.y_axis = yAxis;
+      else delete chart.y_axis;
+
+      const xTitle = el.xTitleInput.value.trim();
+      if (xTitle) {
+        chart.x_axis = { ...(chart.x_axis || {}), title: xTitle };
+      } else if (chart.x_axis) {
+        delete chart.x_axis.title;
+        if (Object.keys(chart.x_axis).length === 0) delete chart.x_axis;
+      }
+
+      render();
+    }
+
+    function buildScaleObject(mode, minRaw, maxRaw) {
+      const scale = { mode };
+      if (mode === "fixed") {
+        const minVal = parseOptionalNumber(minRaw);
+        const maxVal = parseOptionalNumber(maxRaw);
+        if (minVal !== undefined) scale.min = minVal;
+        if (maxVal !== undefined) scale.max = maxVal;
+      }
+      return scale;
     }
 
     function selectionLabel(selection) {
@@ -1169,11 +1650,7 @@
       return state.selected.type === "annotation" ? "标注" : "图表";
     }
 
-    /* ---------- Secondary axis (combined dropdown) ----------
-     * UI exposes a single "kind" select with values:
-     *   none, temp_col, temp_header, glucose, spectral
-     * which map to the underlying { enabled, source, match, series } shape.
-     */
+    /* ---------- Secondary axis (combined dropdown + scale/title/style) ---------- */
 
     function secondaryAxisForDisplay(chart) {
       if (chart?.secondary_axis && typeof chart.secondary_axis === "object") {
@@ -1218,66 +1695,221 @@
       el.secondaryFallbackInput.value = kind === "temp_header" ? (match.fallback_column ?? "") : "";
       setMultiSelectValues(el.secondarySeriesInput, kind === "spectral" && Array.isArray(axis.series) ? axis.series : []);
 
+      const scale = axis.scale || { mode: "preset" };
+      const scaleMode = ["preset", "auto", "fixed"].includes(scale.mode) ? scale.mode : "preset";
+      el.secondaryTitleInput.value = axis.title || "";
+      el.secondaryScaleModeInput.value = scaleMode;
+      el.secondaryScaleMinInput.value = scale.min ?? "";
+      el.secondaryScaleMaxInput.value = scale.max ?? "";
+      el.secondaryMajorUnitInput.value = axis.major_unit ?? "";
+      el.secondaryMinorUnitInput.value = axis.minor_unit ?? "";
+      el.secondaryColorInput.value = axis.color ?? (kind === "glucose" ? "#FF0000" : "");
+      el.secondaryReverseInput.checked = axis.reverse !== undefined ? Boolean(axis.reverse) : (kind === "glucose");
+
       updateSecondaryFieldVisibility();
+    }
+
+    function formatScaleBadge(scale) {
+      if (!scale || scale.mode === "preset") return "";
+      if (scale.mode === "auto") return " [自动]";
+      if (scale.mode === "fixed") {
+        const lo = scale.min !== undefined && scale.min !== null ? scale.min : "auto";
+        const hi = scale.max !== undefined && scale.max !== null ? scale.max : "auto";
+        return ` [${lo}~${hi}]`;
+      }
+      return "";
     }
 
     function secondaryAxisLabel(chart) {
       const axis = secondaryAxisForDisplay(chart);
       if (!axis.enabled || axis.source === "none") return "";
 
-      if (axis.source === "glucose") return "Y2: 血糖";
+      const rangeSuffix = formatScaleBadge(axis.scale);
+      if (axis.title && String(axis.title).trim()) {
+        return `Y2: ${axis.title.trim()}${rangeSuffix}`;
+      }
+      if (axis.source === "glucose") return `Y2: 血糖${rangeSuffix}`;
 
       if (axis.source === "temperature") {
         const match = axis.match || {};
-        if (match.type === "header" && String(match.value || "").trim()) return `Y2: ${match.value}`;
-        if (match.type === "column" && String(match.value ?? "").trim()) return `Y2: ${temperatureAxisLabel(match.value)}`;
-        return "Y2: 温度";
+        if (match.type === "header" && String(match.value || "").trim()) return `Y2: ${match.value}${rangeSuffix}`;
+        if (match.type === "column" && String(match.value ?? "").trim()) return `Y2: ${temperatureAxisLabel(match.value)}${rangeSuffix}`;
+        return `Y2: 温度${rangeSuffix}`;
       }
 
       if (axis.source === "spectral") {
         const series = Array.isArray(axis.series) ? axis.series.filter(Boolean) : [];
-        return series.length ? `Y2: ${series.join(", ")}` : "Y2: 光谱";
+        return (series.length ? `Y2: ${series.join(", ")}` : "Y2: 光谱") + rangeSuffix;
       }
       return "";
     }
 
     function updateSecondaryFieldVisibility() {
       const kind = el.secondaryKindInput.value;
+      const scaleMode = el.secondaryScaleModeInput.value;
       el.secondaryColumnField.style.display = kind === "temp_col" ? "block" : "none";
       el.secondaryHeaderField.style.display = kind === "temp_header" ? "grid" : "none";
       el.secondarySpectralFields.style.display = kind === "spectral" ? "block" : "none";
+      el.secondaryAxisOptions.style.display = kind === "none" ? "none" : "grid";
+      el.secondaryScaleRangeField.style.display = kind !== "none" && scaleMode === "fixed" ? "grid" : "none";
     }
 
-    function updateSecondaryAxis() {
+    function updateSecondaryAxis(kindChanged = false) {
       const chart = selectedChart();
       if (!chart) return;
       pushHistory();
       const kind = el.secondaryKindInput.value;
       if (kind === "none") {
         chart.secondary_axis = { enabled: false, source: "none" };
-      } else if (kind === "temp_col") {
-        chart.secondary_axis = {
-          enabled: true,
-          source: "temperature",
-          match: { type: "column", value: parseNumberLike(el.secondaryColumnInput.value) }
-        };
-      } else if (kind === "temp_header") {
-        const match = { type: "header", value: el.secondaryHeaderInput.value };
-        const fallback = parseOptionalNumber(el.secondaryFallbackInput.value);
-        if (fallback !== undefined) match.fallback_column = fallback;
-        chart.secondary_axis = { enabled: true, source: "temperature", match };
-      } else if (kind === "glucose") {
-        chart.secondary_axis = { enabled: true, source: "glucose" };
-      } else if (kind === "spectral") {
-        chart.secondary_axis = {
-          enabled: true,
-          source: "spectral",
-          series: selectedMultiValues(el.secondarySeriesInput)
-        };
+      } else {
+        let axis;
+        if (kind === "temp_col") {
+          axis = {
+            enabled: true,
+            source: "temperature",
+            match: { type: "column", value: parseNumberLike(el.secondaryColumnInput.value || TEMPERATURE_AXIS_OPTIONS[0].value) }
+          };
+        } else if (kind === "temp_header") {
+          const match = { type: "header", value: el.secondaryHeaderInput.value || TEMPERATURE_AXIS_OPTIONS[0].label };
+          const fallback = parseOptionalNumber(el.secondaryFallbackInput.value);
+          if (fallback !== undefined) match.fallback_column = fallback;
+          axis = { enabled: true, source: "temperature", match };
+        } else if (kind === "glucose") {
+          axis = { enabled: true, source: "glucose" };
+        } else if (kind === "spectral") {
+          axis = {
+            enabled: true,
+            source: "spectral",
+            series: selectedMultiValues(el.secondarySeriesInput)
+          };
+        }
+
+        const secTitle = el.secondaryTitleInput.value.trim();
+        if (secTitle) axis.title = secTitle;
+        const scaleMode = el.secondaryScaleModeInput.value || "preset";
+        if (scaleMode !== "preset") {
+          axis.scale = buildScaleObject(scaleMode, el.secondaryScaleMinInput.value, el.secondaryScaleMaxInput.value);
+        }
+
+        const majorUnit = parseOptionalNumber(el.secondaryMajorUnitInput.value);
+        const minorUnit = parseOptionalNumber(el.secondaryMinorUnitInput.value);
+        if (majorUnit !== undefined) axis.major_unit = majorUnit;
+        if (minorUnit !== undefined) axis.minor_unit = minorUnit;
+        if (chart.secondary_axis?.number_format) axis.number_format = chart.secondary_axis.number_format;
+
+        const defaultReverse = kind === "glucose";
+        const defaultColor = kind === "glucose" ? "#FF0000" : "";
+        const reverse = kindChanged ? defaultReverse : el.secondaryReverseInput.checked;
+        let color = el.secondaryColorInput.value.trim();
+        if (kindChanged) {
+          color = kind === "glucose" ? (color || "#FF0000") : (color === "#FF0000" ? "" : color);
+        }
+        if (reverse !== defaultReverse) axis.reverse = reverse;
+        if (color && color !== defaultColor) axis.color = color;
+
+        chart.secondary_axis = axis;
       }
-      // legacy `temp` field is superseded by secondary_axis; drop it on edit
       if ("temp" in chart) delete chart.temp;
       render();
+    }
+
+    /* ---------- Global defaults & presets ---------- */
+
+    function ensureDefaultsObject() {
+      if (!state.config.defaults || typeof state.config.defaults !== "object") {
+        state.config.defaults = clone(DEFAULT_STYLE);
+      }
+      return state.config.defaults;
+    }
+
+    function renderGlobalDefaults() {
+      const d = { ...DEFAULT_STYLE, ...(state.config.defaults || {}) };
+      GLOBAL_DEFAULT_FIELDS.forEach(([id, key]) => {
+        el[id].value = d[key] ?? DEFAULT_STYLE[key];
+      });
+    }
+
+    function updateGlobalDefaults() {
+      pushHistory();
+      const d = ensureDefaultsObject();
+      GLOBAL_DEFAULT_FIELDS.forEach(([id, key, type]) => {
+        if (type === "number") {
+          const num = parseOptionalNumber(el[id].value);
+          d[key] = num !== undefined ? num : DEFAULT_STYLE[key];
+        } else {
+          d[key] = el[id].value.trim() || DEFAULT_STYLE[key];
+        }
+      });
+      render();
+    }
+
+    function resetGlobalDefaults() {
+      pushHistory();
+      state.config.defaults = clone(DEFAULT_STYLE);
+      render();
+      setStatus("已恢复默认全局样式");
+    }
+
+    function renderPresetsTable() {
+      const presets = Array.isArray(state.config.secondary_axis_presets)
+        ? state.config.secondary_axis_presets
+        : [];
+      el.presetTableBody.innerHTML = "";
+      presets.forEach((preset, index) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input type="text" data-field="match" value="${escapeHtml(preset.match ?? "")}"></td>
+          <td><input type="number" step="any" data-field="min" value="${escapeHtml(preset.min ?? "")}"></td>
+          <td><input type="number" step="any" data-field="max" value="${escapeHtml(preset.max ?? "")}"></td>
+          <td><input type="number" step="any" data-field="max_floor" value="${escapeHtml(preset.max_floor ?? "")}"></td>
+          <td><input type="number" step="any" data-field="max_pad" value="${escapeHtml(preset.max_pad ?? "")}"></td>
+          <td><button type="button" class="danger" data-delete="${index}">删除</button></td>
+        `;
+        tr.querySelectorAll("input").forEach((input) => {
+          input.addEventListener("change", () => {
+            pushHistory();
+            const field = input.dataset.field;
+            if (field === "match") {
+              preset.match = input.value.trim();
+            } else {
+              const num = parseOptionalNumber(input.value);
+              if (num === undefined) delete preset[field];
+              else preset[field] = num;
+            }
+            render();
+          });
+        });
+        tr.querySelector("button[data-delete]").addEventListener("click", () => {
+          pushHistory();
+          state.config.secondary_axis_presets.splice(index, 1);
+          render();
+        });
+        el.presetTableBody.appendChild(tr);
+      });
+    }
+
+    function addPresetRow() {
+      pushHistory();
+      if (!Array.isArray(state.config.secondary_axis_presets)) {
+        state.config.secondary_axis_presets = [];
+      }
+      state.config.secondary_axis_presets.push({ match: "新关键字", min: 0, max: 1 });
+      render();
+    }
+
+    function switchDrawerTab(tab) {
+      state.drawerTab = tab;
+      const tabs = {
+        json: [el.drawerPaneJson, el.drawerTabJson, el.applyJson],
+        defaults: [el.drawerPaneDefaults, el.drawerTabDefaults, el.resetDefaultsBtn],
+        presets: [el.drawerPanePresets, el.drawerTabPresets, el.addPresetRow]
+      };
+      Object.entries(tabs).forEach(([name, [pane, btn, action]]) => {
+        const active = name === tab;
+        pane.style.display = active ? "block" : "none";
+        btn.classList.toggle("tab-active", active);
+        action.style.display = active ? "inline-block" : "none";
+      });
     }
 
     function renderValidationPanel() {
@@ -1306,10 +1938,34 @@
       render();
     }
 
+    function updateSelectedAnnotation() {
+      const annotation = selectedAnnotation();
+      if (!annotation) return;
+      pushHistory();
+      annotation.kind = el.annotationKindInput.value;
+      annotation.mode = el.annotationModeInput.value;
+      annotation.text = el.annotationTextInput.value;
+      const fill = el.annotationFillInput.value.trim();
+      annotation.fill_color = fill || null;
+      annotation.font_size = Math.max(6, Number(el.annotationFontSizeInput.value || 40));
+      annotation.alignment = el.annotationAlignInput.value;
+      render();
+    }
+
     function validateConfig(config) {
       const messages = [];
-      Object.entries(config.annotations || {}).forEach(([key, bounds]) => {
-        validateBounds(bounds, `annotations.${key}`, messages);
+      Object.entries(config.annotations || {}).forEach(([key, item]) => {
+        validateBounds(annotationBoundsOf(item), `annotations.${key}`, messages);
+      });
+      (Array.isArray(config.secondary_axis_presets) ? config.secondary_axis_presets : []).forEach((preset, index) => {
+        const label = `secondary_axis_presets[${index}]`;
+        if (!String(preset?.match || "").trim()) {
+          messages.push({ type: "error", text: `${label}: match 不能为空` });
+        }
+        if (preset?.min !== undefined && preset?.min !== null &&
+            preset?.max !== undefined && preset?.max !== null && Number(preset.min) >= Number(preset.max)) {
+          messages.push({ type: "error", text: `${label}: min 必须小于 max` });
+        }
       });
       ["charts", "classic_charts"].forEach((collection) => {
         (Array.isArray(config[collection]) ? config[collection] : []).forEach((chart, index) => {
@@ -1318,10 +1974,22 @@
           if (!String(chart.title || "").trim()) messages.push({ type: "error", text: `${label}: 标题不能为空` });
           if (chart.duplicate) messages.push({ type: "warning", text: `${label}: 包含旧 duplicate 字段，可迁移为普通图表` });
           validateBounds(chart.bounds, `${label}.bounds`, messages);
+          validateAxisScale(chart.y_axis?.scale, `${label}.y_axis.scale`, messages, false);
+          validateAxisUnits(chart.y_axis, `${label}.y_axis`, messages);
           validateSecondaryAxis(chart.secondary_axis, `${label}.secondary_axis`, messages);
         });
       });
       return messages;
+    }
+
+    function validateAxisUnits(axis, label, messages) {
+      if (!axis || typeof axis !== "object") return;
+      ["major_unit", "minor_unit"].forEach((unitKey) => {
+        const val = axis[unitKey];
+        if (val !== undefined && val !== null && (!Number.isFinite(Number(val)) || Number(val) <= 0)) {
+          messages.push({ type: "error", text: `${label}.${unitKey}: 必须大于 0` });
+        }
+      });
     }
 
     function validateBounds(bounds, label, messages) {
@@ -1338,8 +2006,20 @@
       if (Number(bounds.height) <= 0) messages.push({ type: "error", text: `${label}.height: 必须大于 0` });
     }
 
+    function validateAxisScale(scale, label, messages, allowPreset) {
+      if (!scale || typeof scale !== "object") return;
+      const allowed = allowPreset ? ["preset", "auto", "fixed"] : ["auto", "fixed"];
+      if (scale.mode && !allowed.includes(scale.mode)) {
+        messages.push({ type: "error", text: `${label}.mode: 必须是 ${allowed.join(" / ")}` });
+      }
+      if (scale.mode === "fixed" && scale.min !== undefined && scale.min !== null &&
+          scale.max !== undefined && scale.max !== null && Number(scale.min) >= Number(scale.max)) {
+        messages.push({ type: "error", text: `${label}: min 必须小于 max` });
+      }
+    }
+
     function validateSecondaryAxis(axis, label, messages) {
-      if (!axis || typeof axis !== "object" || axis.enabled === false) return;
+      if (!axis || typeof axis !== "object" || axis.enabled === false || axis.source === "none") return;
       const source = axis.source || "none";
       if (!["temperature", "glucose", "spectral"].includes(source)) {
         messages.push({ type: "error", text: `${label}.source: 必须是 temperature、glucose 或 spectral` });
@@ -1366,6 +2046,8 @@
       if (source === "spectral" && (!Array.isArray(axis.series) || axis.series.length === 0)) {
         messages.push({ type: "error", text: `${label}.series: 光谱序列至少需要一项` });
       }
+      validateAxisScale(axis.scale, `${label}.scale`, messages, true);
+      validateAxisUnits(axis, label, messages);
     }
 
     /* ---------- Board interaction ---------- */
@@ -1554,7 +2236,6 @@
       const moved = state.drag?.moved;
       state.drag = null;
       if (!moved && state.history.past.length) {
-        // discard the no-op snapshot pushed at pointerdown
         state.history.past.pop();
         updateUndoRedoButtons();
       }
@@ -1702,6 +2383,7 @@
         if (item.selection.type === "chart" && item.chart) {
           const copy = clone(item.chart);
           delete copy.duplicate;
+          delete copy.temp_correlation;
           copy.bounds = {
             ...normalizeBounds(copy.bounds),
             left: normalizeBounds(copy.bounds).left + offset,
@@ -1713,12 +2395,12 @@
           nextSelection.push({ type: "chart", index: charts.length - 1 });
         }
         if (item.selection.type === "annotation") {
+          const source = state.config.annotations[item.selection.key];
           const key = uniqueKey(item.selection.key || "annotation");
-          state.config.annotations[key] = {
-            ...normalizeBounds(item.bounds),
-            left: item.bounds.left + offset,
-            top: item.bounds.top + offset
-          };
+          const copy = normalizeAnnotation(key, clone(source));
+          copy.bounds.left += offset;
+          copy.bounds.top += offset;
+          state.config.annotations[key] = copy;
           nextSelection.push({ type: "annotation", key });
         }
       });
@@ -1751,6 +2433,7 @@
     function applyLegacyDuplicateMigration() {
       pushHistory();
       state.config[state.collection] = flattenLegacyDuplicates(currentCharts()).map((chart) => {
+        delete chart.temp_correlation;
         chart.bounds = normalizeBounds(chart.bounds);
         return chart;
       });
@@ -1776,16 +2459,10 @@
     }
 
     function parseOptionalNumber(value) {
-      const text = String(value || "").trim();
+      const text = String(value ?? "").trim();
       if (!text) return undefined;
-      return parseNumberLike(text);
-    }
-
-    function splitList(value) {
-      return String(value || "")
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean);
+      const number = Number(text);
+      return Number.isFinite(number) ? number : undefined;
     }
 
     function addChart() {
@@ -1798,7 +2475,6 @@
         key: uniqueChartKey(source, charts),
         title: source,
         info: false,
-        secondary_axis: { enabled: false, source: "none" },
         bounds: {
           left: 400 + (index % 4) * 720,
           top: 400 + Math.floor(index / 4) * 420,
@@ -1812,7 +2488,16 @@
     function addAnnotation() {
       pushHistory();
       const key = uniqueKey("annotation");
-      state.config.annotations[key] = { left: 400, top: 300, width: 700, height: 120 };
+      state.config.annotations[key] = {
+        kind: "text",
+        mode: "all",
+        text: "自定义标注",
+        bounds: { left: 400, top: 300, width: 700, height: 120 },
+        fill_color: null,
+        font_name: "Times New Roman",
+        font_size: 40,
+        alignment: "center"
+      };
       select({ type: "annotation", key });
     }
 
@@ -1862,7 +2547,7 @@
       chart.ignore_series = el.ignoreSeriesInput.value
         .split(",")
         .map((item) => Number(item.trim()))
-        .filter((item) => Number.isFinite(item));
+        .filter((item) => Number.isFinite(item) && item > 0);
       try {
         chart.extra_series = JSON.parse(el.extraSeriesInput.value || "[]");
         render();
@@ -1880,7 +2565,6 @@
         setStatus("JSON 已加载");
         return true;
       } catch (error) {
-        // failed parse: drop the history snapshot we just pushed
         state.history.past.pop();
         updateUndoRedoButtons();
         setStatus(error.message, "error");
@@ -2017,44 +2701,72 @@
         input.addEventListener("change", updateSelectedBounds);
       });
 
-      el.sourceInput.addEventListener("change", () => {
-        const chart = selectedChart();
-        if (!chart) return;
-        pushHistory();
+      [
+        el.annotationKindInput,
+        el.annotationModeInput,
+        el.annotationTextInput,
+        el.annotationFillInput,
+        el.annotationFontSizeInput,
+        el.annotationAlignInput
+      ].forEach((input) => input.addEventListener("change", updateSelectedAnnotation));
+
+      function bindChartField(input, apply) {
+        input.addEventListener("change", () => {
+          const chart = selectedChart();
+          if (!chart) return;
+          pushHistory();
+          apply(chart);
+          render();
+        });
+      }
+
+      bindChartField(el.sourceInput, (chart) => {
         chart.source = el.sourceInput.value.trim();
         if (!chart.key) chart.key = chart.source;
-        render();
+      });
+      bindChartField(el.titleInput, (chart) => { chart.title = el.titleInput.value; });
+      bindChartField(el.enabledInput, (chart) => { chart.enabled = el.enabledInput.checked; });
+      bindChartField(el.infoInput, (chart) => { chart.info = el.infoInput.checked; });
+      bindChartField(el.showExpLabelsInput, (chart) => { chart.show_exp_labels = el.showExpLabelsInput.checked; });
+      [el.legendShowInput, el.legendPositionInput].forEach((input) => {
+        bindChartField(input, (chart) => {
+          chart.legend = { show: el.legendShowInput.checked, position: el.legendPositionInput.value };
+        });
       });
 
-      el.titleInput.addEventListener("change", () => {
-        const chart = selectedChart();
-        if (!chart) return;
-        pushHistory();
-        chart.title = el.titleInput.value;
-        render();
-      });
-
-      el.infoInput.addEventListener("change", () => {
-        const chart = selectedChart();
-        if (!chart) return;
-        pushHistory();
-        chart.info = el.infoInput.checked;
-        render();
-      });
+      [
+        el.yTitleInput,
+        el.xTitleInput,
+        el.yScaleModeInput,
+        el.yScaleMinInput,
+        el.yScaleMaxInput,
+        el.yMinorUnitInput,
+        el.yReverseInput
+      ].forEach((input) => input.addEventListener("change", updatePrimaryAxes));
 
       el.ignoreSeriesInput.addEventListener("change", updateChartSeriesFields);
       el.extraSeriesInput.addEventListener("change", updateChartSeriesFields);
 
-      el.secondaryKindInput.addEventListener("change", () => {
-        updateSecondaryFieldVisibility();
-        updateSecondaryAxis();
-      });
+      el.secondaryKindInput.addEventListener("change", () => updateSecondaryAxis(true));
       [
+        el.secondaryScaleModeInput,
         el.secondaryColumnInput,
         el.secondaryHeaderInput,
         el.secondaryFallbackInput,
-        el.secondarySeriesInput
-      ].forEach((input) => input.addEventListener("change", updateSecondaryAxis));
+        el.secondarySeriesInput,
+        el.secondaryTitleInput,
+        el.secondaryScaleMinInput,
+        el.secondaryScaleMaxInput,
+        el.secondaryMajorUnitInput,
+        el.secondaryMinorUnitInput,
+        el.secondaryColorInput,
+        el.secondaryReverseInput
+      ].forEach((input) => input.addEventListener("change", () => updateSecondaryAxis(false)));
+
+      GLOBAL_DEFAULT_FIELDS.forEach(([id]) => el[id].addEventListener("change", updateGlobalDefaults));
+
+      el.resetDefaultsBtn.addEventListener("click", resetGlobalDefaults);
+      el.addPresetRow.addEventListener("click", addPresetRow);
 
       el.openJson.addEventListener("click", openJsonFile);
       el.jsonFile.addEventListener("change", handleJsonInputChange);
@@ -2071,8 +2783,19 @@
 
       el.undoBtn.addEventListener("click", undo);
       el.redoBtn.addEventListener("click", redo);
-      el.toggleDrawer.addEventListener("click", () => toggleDrawer());
+      el.toggleDrawer.addEventListener("click", () => {
+        switchDrawerTab("json");
+        toggleDrawer();
+      });
+      el.openGlobalSettings.addEventListener("click", () => {
+        switchDrawerTab("presets");
+        toggleDrawer(true);
+      });
       el.closeDrawer.addEventListener("click", () => toggleDrawer(false));
+
+      el.drawerTabJson.addEventListener("click", () => switchDrawerTab("json"));
+      el.drawerTabDefaults.addEventListener("click", () => switchDrawerTab("defaults"));
+      el.drawerTabPresets.addEventListener("click", () => switchDrawerTab("presets"));
 
       el.selectAllVisible.addEventListener("click", selectAllVisible);
       el.clearSelection.addEventListener("click", clearSelection);
@@ -2091,6 +2814,7 @@
 
     populateFixedOptions();
     bindEvents();
+    switchDrawerTab("json");
     updateUndoRedoButtons();
     render();
   </script>
